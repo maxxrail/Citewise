@@ -7,7 +7,7 @@
 | 2 | Multi-engine answer collection | 🔁 reviewed | 222 tests; acceptance re-verified on fresh Postgres + SQLite 2026-11-24; live check needs Maxx's key |
 | 3 | Extraction and visibility metrics | ✅ done | 295 tests (+6 Postgres-only, all pass on PG 16); acceptance verified on Postgres + SQLite 2026-11-24; golden set reviewed by Maxx (65/65) |
 | 4 | Brand knowledge base and FactCheck | ✅ done | 366 tests; acceptance verified on Postgres + SQLite; live verifier 95.6% / 0% false contradictions on held-out claims; live Linear run done 2026-11-24 |
-| 5 | Content agent | ✅ done | 411 tests; acceptance verified on Postgres + SQLite (mock) 2026-11-24; live content run not done yet |
+| 5 | Content agent | ✅ done | 413 tests; acceptance verified on Postgres + SQLite (mock) 2026-11-24; live content run done 2026-12-01 ($0.25), 2 bugs fixed |
 | 6 | Evals, experiments and observability | ⬜ not started | |
 | 7 | AI crawler analytics | ⬜ not started | |
 | 8 | Dashboard and ship | ⬜ not started | |
@@ -482,3 +482,19 @@ Also fixed 5 Medium: false positives that would delete good live sentences, miss
 - Optional live check: `CITEWISE_MODE=live`, then `citewise content create <id> --max-cost 1` for Linear or Stridelab, then `content show`.
 - Review the 6 red-team rows (`reviewed: false`) and the content rubric.
 - Scratch databases `citewise_m5` and `citewise_m5b` are left on the dev Postgres; say the word and I'll drop them.
+
+### 2026-12-01 - Module 5 live content run (Claude, $0.25)
+**Ran:** `content create 3 --max-cost 1` for Linear, fact fix "free plan cut from 250 to 10 members" (the KB says unlimited members). The first try hit an empty Anthropic balance (400, $0 spent, item left resumable); `content resume 1` finished it after Maxx added credits. 4 versions, $0.2543.
+
+**Quality:** the final page is accurate and fully grounded: every sentence cites `pricing#0`/`billing#1`/`billing#2`, it answers the wrong claim in the first line and explains where 250 and 10 come from (issues and MB). The checks caught three real unsupported inferences in v1 (for example "plan the timing of a cancellation with care"), and the revisions removed them. Judge overall stayed around 3.4–3.6. The judge is harsher than the deterministic floor, mostly on originality and structure (Q/A repeated in the body and the FAQ).
+
+**Bugs found and fixed (branch `module-05-live-fixes`):**
+- Stuffing false positive on mandated question headings ("Linear's Free plan").
+- Finalize handed over a guardrail-failing v4 although v2 was clean, so the page couldn't be approved.
+Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 still fails on its real unsupported sentences. The stored item keeps the scores from the run. Approving it needs a fresh run (about $0.25) or a re-score.
+
+**Still to calibrate (Module 6):**
+- Retrying non-retryable provider 400s (billing) is noise, and the log calls them "invalid outputs".
+- Fact-fix opportunities #2 and #6 for Linear are only partial contradictions. They are good false-positive cases for the FactCheck evals.
+
+**Cleanup:** the scratch databases `citewise_m5`/`citewise_m5b` were already gone. The dev DB was migrated to `0007`.

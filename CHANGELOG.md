@@ -4,6 +4,10 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
 
 ## [Unreleased]
 
+### Fixed (module-05, after the first live content run, 2026-12-01)
+- Keyword stuffing is counted on prose only. Headings and FAQ questions that mirror the brief's questions no longer trip it (a live Linear page was failed for "Linear's Free plan" in its mandated headings).
+- If redaction can't clear a guardrail (length, stuffing), finalize hands the reviewer the best earlier version that passed every guardrail, copied forward as a `restored` version, instead of a page `approve` would refuse.
+
 ## module-05 - Content agent (2026-11-24)
 
 ### Added

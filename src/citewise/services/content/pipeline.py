@@ -525,6 +525,35 @@ def _add_passages_for(session: Session, item: ContentItem, comments: list[str], 
         item.brief = brief
 
 
+def _restore_best_clean(session: Session, item: ContentItem) -> ContentVersion | None:
+    """When redaction can't clear a guardrail (length, stuffing), a later revision may have
+    regressed from an earlier version that passed every guardrail. Hand the reviewer the
+    best such version (copied forward, so history stays append-only) instead of a page
+    approve() would refuse. Seen live: v2 passed, v3 re-tripped a guardrail."""
+    clean = [
+        v
+        for v in session.scalars(
+            select(ContentVersion).where(
+                ContentVersion.item_id == item.id, ContentVersion.version < item.current_version
+            )
+        )
+        if v.scores.get("guardrails_ok")
+    ]
+    if not clean:
+        return None
+    best = max(clean, key=lambda v: (v.scores.get("overall", 0), v.version))
+    restored = _new_version(
+        session,
+        item,
+        best.draft,
+        "restored",
+        [{"source": "guardrail", "restored_from": best.version}],
+    )
+    restored.checks = best.checks
+    restored.scores = best.scores
+    return restored
+
+
 def _finalize(session: Session, item: ContentItem, deps: Deps) -> None:
     brand = _brand(session, item)
     version = _current(session, item)
@@ -546,6 +575,8 @@ def _finalize(session: Session, item: ContentItem, deps: Deps) -> None:
         # the page goes to the reviewer flagged and approve() refuses it.
         redacted.scores = score(version.scores["criteria"], after)
         version = redacted
+        if not after.guardrails_ok:
+            version = _restore_best_clean(session, item) or version
     jsonld = faq_jsonld(version.draft)
     errors = validate_faq_jsonld(jsonld)
     version.jsonld = jsonld if not errors else None

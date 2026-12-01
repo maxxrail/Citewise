@@ -866,3 +866,55 @@ def test_cli_end_to_end(cli_content_db: str, tmp_path: Path) -> None:
     jsonschema.validate(jsonld, FAQ_JSONLD_SCHEMA)
     measured = runner.invoke(cli, ["content", "measure", item_id])
     assert json.loads(measured.output)["status"] == "waiting for a newer scan"
+
+
+# ---------------------------------------------------------------- live-run fixes (2026-12-01)
+
+
+def test_headings_that_mirror_the_brief_are_not_keyword_stuffing() -> None:
+    """Live Linear run: every mandated question heading said "Linear's Free plan", and
+    the page was failed for stuffing although the prose never repeated it."""
+    q = "How many members can I have on Linear's Free plan?"
+    prose = "The plan includes unlimited members, two teams and a small issue cap. " * 3
+    draft = {
+        "title": q,
+        "summary": prose,
+        "sections": [{"heading": f"{q} ({i})", "body": prose} for i in range(5)],
+        "faq": [{"question": q, "answer": prose}],
+    }
+    keywords = [q]
+    assert chk._stuffing(chk.prose_text(draft), keywords) == []
+    stuffed = {**draft, "summary": "Linear's Free plan. " * 12 + prose}
+    assert chk._stuffing(chk.prose_text(stuffed), keywords)
+
+
+class _PaddingReviser:
+    """Writer whose revisions blow the length guardrail with supported filler: redaction
+    can't fix that, so finalize must fall back to the earlier clean version."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner, self.name = inner, "padding"
+
+    def complete(
+        self, messages: list[Message], *, model: str, purpose: str = "", **kw: Any
+    ) -> ChatResult:
+        r = self.inner.complete(messages, model=model, purpose=purpose, **kw)
+        if purpose == "content.revise" and r.parsed:
+            filler = " ".join([OK] * 450)
+            r.parsed["sections"].append({"heading": "More", "body": filler})
+            r.text = json.dumps(r.parsed)
+        return r
+
+
+def test_a_regressed_revision_falls_back_to_the_best_clean_version(
+    factory: sessionmaker[Session], settings: Settings
+) -> None:
+    inner = get_chat_provider(settings=settings, session_factory=factory)
+    item = _run_kind(factory, settings, "gap", chat=_PaddingReviser(inner))
+    versions = _versions(factory, item.id)
+    assert versions[0].scores["guardrails_ok"], "mock first draft should be clean"
+    final = versions[-1]
+    assert final.kind == "restored", [v.kind for v in versions]
+    assert final.scores["guardrails_ok"] and final.markdown == versions[0].markdown
+    assert final.feedback == [{"source": "guardrail", "restored_from": 1}]
+    assert item.status == "awaiting_approval"
