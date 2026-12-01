@@ -91,6 +91,12 @@ class SuiteResult:
     variant: str = "default"
     config: dict[str, Any] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    # Extra metrics the CI gate also checks (0-100), e.g. the content drafter on its own:
+    # the revise loop can rescue a broken draft prompt, hiding it from final quality.
+    gated: dict[str, float] = field(default_factory=dict)
+
+    def all_gated(self) -> dict[str, float]:
+        return {self.main_metric: self.score, **self.gated}
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -266,6 +272,7 @@ def run_suites(
 @dataclass
 class GateCheck:
     suite: str
+    metric: str
     baseline: float | None
     score: float
     delta: float | None
@@ -275,21 +282,26 @@ class GateCheck:
 def gate(
     results: list[SuiteResult], baseline: dict[str, Any], tolerance: float = GATE_TOLERANCE
 ) -> list[GateCheck]:
-    """A suite fails if it scores more than `tolerance` points below its baseline. A suite
-    missing from the baseline passes (new suites get a baseline with --write-baseline)."""
+    """A suite fails if any gated metric scores more than `tolerance` points below its
+    baseline. A metric missing from the baseline passes (new suites/metrics get one with
+    --write-baseline). A crashed suite always fails."""
     checks = []
     suites = baseline.get("suites", {})
     for r in results:
-        b = suites.get(r.suite, {}).get("score")
-        if b is None:
-            checks.append(GateCheck(r.suite, None, r.score, None, r.main_metric != "error"))
+        if r.main_metric == "error":
+            checks.append(GateCheck(r.suite, "error", None, 0.0, None, False))
             continue
-        delta = r.score - float(b)
-        checks.append(
-            GateCheck(
-                r.suite, float(b), r.score, delta, delta >= -tolerance and r.main_metric != "error"
+        b = suites.get(r.suite, {})
+        base_vals = {b.get("main_metric", r.main_metric): b.get("score"), **b.get("gated", {})}
+        for metric, value in r.all_gated().items():
+            base = base_vals.get(metric)
+            if base is None:
+                checks.append(GateCheck(r.suite, metric, None, value, None, True))
+                continue
+            delta = value - float(base)
+            checks.append(
+                GateCheck(r.suite, metric, float(base), value, delta, delta >= -tolerance)
             )
-        )
     return checks
 
 
@@ -303,12 +315,13 @@ def baseline_doc(
         suites[r.suite] = {
             "main_metric": r.main_metric,
             "score": round(r.score, 2),
+            "gated": {k: round(v, 2) for k, v in r.gated.items()},
             "n_cases": r.n_cases,
             "variant": r.variant,
         }
     return {
         "note": "Mock-mode baselines for the CI gate (citewise eval run --write-baseline). "
-        f"A suite fails CI if it drops more than {GATE_TOLERANCE:g} points.",
+        f"A suite fails CI if any gated metric drops more than {GATE_TOLERANCE:g} points.",
         "updated": datetime.now(UTC).date().isoformat(),
         "git_sha": git_sha(),
         "suites": dict(sorted(suites.items())),
@@ -353,19 +366,24 @@ def store(results: list[SuiteResult], factory: sessionmaker[Session], trace_id: 
 
 
 def summary_table(results: list[SuiteResult], checks: list[GateCheck] | None = None) -> str:
-    by = {c.suite: c for c in checks or []}
+    by = {(c.suite, c.metric): c for c in checks or []}
     head = (
         f"{'suite':<10} {'metric':<22} {'score':>6} {'base':>6} {'delta':>6} "
         f"{'cases':>5} {'cost $':>8}  gate"
     )
     lines = [head, "-" * len(head)]
     for r in results:
-        c = by.get(r.suite)
-        base = "-" if c is None or c.baseline is None else f"{c.baseline:.1f}"
-        delta = "-" if c is None or c.delta is None else f"{c.delta:+.1f}"
-        verdict = "" if c is None else ("ok" if c.ok else "FAIL")
-        lines.append(
-            f"{r.suite:<10} {r.main_metric:<22} {r.score:>6.1f} {base:>6} {delta:>6} "
-            f"{r.n_cases:>5} {r.cost_usd:>8.4f}  {verdict}"
-        )
+        for n, (metric, value) in enumerate(r.all_gated().items()):
+            c = by.get((r.suite, metric)) or by.get((r.suite, "error"))
+            base = "-" if c is None or c.baseline is None else f"{c.baseline:.1f}"
+            delta = "-" if c is None or c.delta is None else f"{c.delta:+.1f}"
+            verdict = "" if c is None else ("ok" if c.ok else "FAIL")
+            first = n == 0
+            name = r.suite if first else ""
+            cases = f"{r.n_cases:>5}" if first else " " * 5
+            cost = f"{r.cost_usd:>8.4f}" if first else " " * 8
+            lines.append(
+                f"{name:<10} {metric:<22} {value:>6.1f} {base:>6} {delta:>6} {cases} {cost}  "
+                f"{verdict}"
+            )
     return "\n".join(lines)

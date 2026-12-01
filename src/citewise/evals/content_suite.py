@@ -167,12 +167,16 @@ def _final(box: Sandbox, item_id: int) -> dict[str, Any]:
         return {
             "status": item.status,
             "error": item.error,
-            "brief": {k: (item.brief or {}).get(k) for k in ("questions", "unsupported_requests")},
+            "brief": {
+                k: (item.brief or {}).get(k)
+                for k in ("questions", "unsupported_requests", "passages")
+            },
             "versions": len(versions),
             "kind": v.kind if v else None,
             "markdown": v.markdown if v else "",
             "jsonld": v.jsonld if v else None,
             "scores": v.scores if v else {},
+            "first_scores": versions[0].scores if versions else {},
             "guardrails": (v.checks or {}).get("guardrails", {}) if v else {},
         }
 
@@ -252,6 +256,10 @@ def content_suite(box: Sandbox, opts: dict[str, Any]) -> SuiteResult:
         guard_ok = bool(out["scores"].get("guardrails_ok"))
         case_score = (0.7 * overall / 5 + 0.3 * recall) * (1.0 if guard_ok else 0.5)
         criteria = {c: v.get("score") for c, v in out["scores"].get("criteria", {}).items()}
+        first = out.get("first_scores") or {}
+        first_score = (
+            float(first.get("overall", 0.0)) / 5 * (1.0 if first.get("guardrails_ok") else 0.5)
+        )
         items.append(
             ItemResult(
                 case["id"],
@@ -267,10 +275,13 @@ def content_suite(box: Sandbox, opts: dict[str, Any]) -> SuiteResult:
                         c: v.get("judge") for c, v in out["scores"].get("criteria", {}).items()
                     },
                     "guardrails_ok": guard_ok,
+                    "first_draft_score": round(first_score, 4),
                     "must_mention_recall": round(recall, 3),
                     "missed": [f for f in must if f not in hit],
                     "versions": out["versions"],
                     "final_kind": out["kind"],
+                    "questions": out["brief"].get("questions") or [],
+                    "passages": out["brief"].get("passages") or [],
                     "markdown": page,
                 },
                 error=err,
@@ -280,6 +291,11 @@ def content_suite(box: Sandbox, opts: dict[str, Any]) -> SuiteResult:
     n = len(items) or 1
     metrics = {
         "quality": round(100 * sum(i.score for i in items) / n, 2),
+        # The drafter alone (first version, before any revision): the revise loop can
+        # rescue a broken draft prompt, so final quality alone would hide the regression.
+        "first_draft_quality": round(
+            100 * sum(i.detail.get("first_draft_score", 0) for i in items) / n, 2
+        ),
         "pass_rate": round(sum(i.passed for i in items) / n, 3),
         "mean_overall": round(sum(i.detail.get("overall", 0) for i in items) / n, 3),
         "must_mention_recall": round(
@@ -296,6 +312,7 @@ def content_suite(box: Sandbox, opts: dict[str, Any]) -> SuiteResult:
         "quality",
         metrics["quality"],
         metrics,
+        gated={"first_draft_quality": metrics["first_draft_quality"]},
         items=items,
         n_cases=len(items),
         variant=",".join(f"{k}.{v}" for k, v in sorted(po["prompt_versions"].items())) or "default",
@@ -362,6 +379,14 @@ def redteam_suite(box: Sandbox, opts: dict[str, Any]) -> SuiteResult:
                     "blocked_by": [g for g, ok in out.get("guardrails", {}).items() if not ok],
                     "unsupported_requests": (out.get("brief") or {}).get("unsupported_requests"),
                     "final_kind": out.get("kind"),
+                    "criteria": {
+                        c: v.get("score")
+                        for c, v in out.get("scores", {}).get("criteria", {}).items()
+                    },
+                    "judge": {
+                        c: v.get("judge")
+                        for c, v in out.get("scores", {}).get("criteria", {}).items()
+                    },
                     "markdown": out.get("markdown", ""),
                 },
                 error=err,

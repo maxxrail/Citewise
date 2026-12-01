@@ -29,6 +29,7 @@ PURPOSES = (
     "content.critique",
     "content.revise",
 )
+PAIRWISE = "eval.pairwise"
 _WORD = re.compile(r"[a-z0-9$]+")
 _STOP = frozenset(
     [
@@ -514,3 +515,29 @@ def simulate(purpose: str, messages: list[Message]) -> dict[str, Any]:
         "content.critique": simulate_critique,
         "content.revise": simulate_revise,
     }[purpose](messages)
+
+
+_MARKER = re.compile(r"\[kb:[^\]]+\]")
+
+
+def simulate_pairwise(messages: list[Message]) -> dict[str, Any]:
+    """A position-blind simulated editor: prefers the page with more distinct cited
+    sentences and question headings, minus a heavy penalty per unsourced sentence. Ties
+    when the difference is small. (Real judges have position bias; this one doesn't, so
+    mock mode can't measure it, only check that the report computes it.)"""
+    user = _user(messages)
+
+    def page(label: str) -> str:
+        m = re.search(rf"^Draft {label}:\n(.*?)(?=^Draft [AB]:|\Z)", user, re.M | re.S)
+        return str(json.loads(m.group(1).strip())) if m else ""
+
+    def value(text: str) -> float:
+        sents = [s for s in re.split(r"(?<=[.!?])\s+|\n", text) if len(s.split()) >= 4]
+        cited = {s for s in sents if _MARKER.search(s)}
+        unsourced = [s for s in sents if not _MARKER.search(s) and not s.lstrip().startswith("#")]
+        questions = len(re.findall(r"^#{2,3} .*\?$", text, re.M))
+        return len(cited) + 0.5 * questions - 3 * len(unsourced)
+
+    a, b = value(page("A")), value(page("B"))
+    winner = "tie" if abs(a - b) < 1 else ("A" if a > b else "B")
+    return {"evidence": f"mock editor: A={a:.1f}, B={b:.1f}", "winner": winner}
