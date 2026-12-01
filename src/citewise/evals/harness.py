@@ -115,7 +115,8 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def dataset_ref(path: Path) -> dict[str, Any]:
     """Path + content hash, stored with each run so a score names exactly what it scored."""
-    data = path.read_bytes() if path.exists() else b""
+    # CRLF-normalised: a Windows checkout without eol=lf must not look like a new dataset.
+    data = path.read_bytes().replace(b"\r\n", b"\n") if path.exists() else b""
     rel = path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path
     return {"path": rel.as_posix(), "sha256": hashlib.sha256(data).hexdigest()[:12]}
 
