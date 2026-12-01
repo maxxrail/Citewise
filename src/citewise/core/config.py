@@ -122,6 +122,14 @@ class Settings(BaseSettings):
     # Silhouette is O(n^2) in memory; above this many prompts it is computed on a sample.
     panel_silhouette_sample: int = Field(default=2000, ge=100)
 
+    # Observability (Module 6). LOG_FORMAT=json emits one JSON object per line with
+    # trace_id/run_id; OTEL_ENABLED=true exports spans over OTLP (needs the `otel` extra and
+    # OTEL_EXPORTER_OTLP_ENDPOINT; Langfuse and most tracing backends accept OTLP).
+    log_format: Literal["text", "json"] = "text"
+    log_level: str = "INFO"
+    otel_enabled: bool = False
+    otel_service_name: str = "citewise"
+
     # Where mock fixtures live. Tests and CI use the repo copy.
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
     brands_dir: Path = REPO_ROOT / "data" / "brands"

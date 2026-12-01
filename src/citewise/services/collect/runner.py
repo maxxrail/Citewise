@@ -42,6 +42,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from citewise.core.config import Settings
+from citewise.core.logging import bind
 from citewise.models.brand import Brand
 from citewise.models.collect import Answer, Citation, Run
 from citewise.models.llm_call import LLMCall
@@ -401,6 +402,26 @@ async def execute_run(
 
     Raises RunLeasedError if another process is executing it (unless `force`).
     """
+    # Every log line and span inside the run carries run_id (and one trace_id per run).
+    with bind(run_id=run_id):
+        return await _execute_run(
+            run_id, settings, factory, engines=engines, on_progress=on_progress, sleep=sleep,
+            use_cache=use_cache, seed=seed, force=force,
+        )  # fmt: skip
+
+
+async def _execute_run(
+    run_id: int,
+    settings: Settings,
+    factory: sessionmaker[Session],
+    *,
+    engines: dict[str, EngineAdapter] | None,
+    on_progress: ProgressCallback | None,
+    sleep: Sleep,
+    use_cache: bool,
+    seed: int | None,
+    force: bool,
+) -> Run:
     with factory() as session:
         run = session.get(Run, run_id)
         if run is None:
