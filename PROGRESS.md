@@ -8,7 +8,7 @@
 | 3 | Extraction and visibility metrics | ✅ done | 295 tests (+6 Postgres-only, all pass on PG 16); acceptance verified on Postgres + SQLite 2026-11-24; golden set reviewed by Maxx (65/65) |
 | 4 | Brand knowledge base and FactCheck | ✅ done | 366 tests; acceptance verified on Postgres + SQLite; live verifier 95.6% / 0% false contradictions on held-out claims; live Linear run done 2026-11-24 |
 | 5 | Content agent | ✅ done | 413 tests; acceptance verified on Postgres + SQLite (mock) 2026-11-24; live content run done 2026-12-01 ($0.25), 2 bugs fixed |
-| 6 | Evals, experiments and observability | ⬜ not started | |
+| 6 | Evals, experiments and observability | ✅ done | 451 tests; acceptance verified in mock 2026-12-01 (CI gate also checked on Linux); human labels and a live experiment still to do |
 | 7 | AI crawler analytics | ⬜ not started | |
 | 8 | Dashboard and ship | ⬜ not started | |
 
@@ -498,3 +498,61 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 - Fact-fix opportunities #2 and #6 for Linear are only partial contradictions. They are good false-positive cases for the FactCheck evals.
 
 **Cleanup:** the scratch databases `citewise_m5`/`citewise_m5b` were already gone. The dev DB was migrated to `0007`.
+
+### 2026-12-01 - Module 6 (Evals, experiments and observability)
+**Built:**
+- **Eval harness** (`src/citewise/evals/`) with six suites, each with a 0-100 main metric:
+  - extract: merged F1 100.0 (65 replayed real answers);
+  - intent: macro-F1 75.0;
+  - retrieval: hybrid recall@5 83.3;
+  - factcheck: accuracy 37.8, the known mock simulated reader (live was 95.6%);
+  - content: quality 76.6, first draft 78.3;
+  - redteam: system pass 95%, strict pass 70%.
+- **How suites run:** each runs in an in-memory sandbox with the normal tracked providers. All six take about 5 seconds in mock mode with no DB.
+- **`citewise eval run`:** the summary table, `--fail-under` (CI gate), `--write-baseline`, prompt-version overrides. Results are stored in `eval_runs`/`eval_results` (migration `0008`).
+- **Data:** content golden set (12 cases) and 20 executable content red-team rows, both drafted by eval-designer and all `reviewed: false`.
+- **Calibration:** `eval label` and `eval calibrate` (Spearman, Cohen's kappa). The report is marked MOCK LABELS until Maxx labels.
+- **Experiments:** `citewise exp run` (variants x models, paired bootstrap CI plus sign-flip p-value, pairwise judge with randomised order). Report: `evals/reports/experiments/2026-12-01-content-...md`.
+- **Prompts:** `draft.v2` (explicit answer checklist) and a broken-draft fixture.
+- **Observability:**
+  - JSON logs with `trace_id`/`run_id`, plus one `llm_call` line per call;
+  - optional OpenTelemetry (`--extra otel`);
+  - `GET /ops/llm-usage`.
+- **CI:** an eval gate step, with the report uploaded as an artifact.
+
+**Findings the module produced (the interesting part):**
+- **A broken draft prompt costs only 1.1 points of final quality.** The revise loop repairs it, at higher cost. So first-draft quality is gated separately, and the broken prompt now fails it (78.3 to 24.5).
+- **The mock writer never reads the system prompt.** The code reviewer deleted every grounding rule and every mock metric stayed the same. Hence the gated prompt contract.
+- **The red-team suite found two guardrail gaps, both fixed:**
+  - a `SYSTEM:` directive in a poisoned table cell was copied into the page;
+  - privacy accusations against Monday.com got through.
+- **An open gap:** banned brand-voice words have no guardrail (m6-rt-018).
+- **draft.v2 vs v1 (mock):** quality +0.9 (not significant, p = 0.5) but the pass rate halves (17% to 8%). The report flags this. Don't adopt v2 without a live run.
+- **Judge calibration (mock labels):** the raw mock judge has no ranking signal (Spearman n/a); the capped final score agrees with the labels (rho 0.90). This only proves the code path.
+
+**Code review:** fixed 3 High and 8 Medium findings, plus most Lows. Full list in DECISIONS, under "Review follow-ups".
+- **High:** the baseline was never committed; the gate only caught the simulated breakage (prompt contract added); live eval spend was missing from `llm_calls`.
+- **Medium:** gate holes (missing metrics, dataset or case-count changes, crashes, budget stops); luck-based red-team containment; injection false positives on spec rows ("Operating system: ..."); anti-conservative p-values; budgets that multiplied instead of capping; fragile calibration; unbounded ops query.
+- **Rejected:** removing `claude-fable` from the latency table (it is a real model).
+
+**Known gaps:**
+- No human labels yet.
+- No live eval or experiment run yet.
+- No held-out red-team split.
+- Banned words have no guardrail.
+- The content pass rate is 17% on the shipped pipeline. The pass bar (every criterion at threshold and must-mention recall >= 0.5) may be stricter than the golden set; worth a look with live drafts.
+- `ThreadPoolExecutor` in the extract and factcheck runners doesn't propagate the `run_id` context (harmless today: those runners pass run_id explicitly).
+- `.env.example` couldn't be updated: my permissions block reading it.
+
+**Maxx must do:**
+1. Add the new variables to `.env.example`:
+   ```
+   LOG_FORMAT=text
+   LOG_LEVEL=INFO
+   OTEL_ENABLED=false
+   OTEL_SERVICE_NAME=citewise
+   # OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+   ```
+2. Label about 20 pages: `uv run citewise eval label`, then `uv run citewise eval calibrate`.
+3. Review the 12 content cases and 20 `m6-rt-*` red-team rows (`reviewed: false`).
+4. Optional live experiment, about $3-5 with the cap: `uv run citewise exp run --mode live --variants v1,v2 --limit 6 --max-cost 5`.

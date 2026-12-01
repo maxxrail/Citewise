@@ -8,6 +8,56 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
 - Keyword stuffing is counted on prose only. Headings and FAQ questions that mirror the brief's questions no longer trip it (a live Linear page was failed for "Linear's Free plan" in its mandated headings).
 - If redaction can't clear a guardrail (length, stuffing), finalize hands the reviewer the best earlier version that passed every guardrail, copied forward as a `restored` version, instead of a page `approve` would refuse.
 
+## module-06 - Evals, experiments and observability (2026-12-01)
+
+### Added
+- Eval harness (`src/citewise/evals/`):
+  - six suites (extract, intent, retrieval, factcheck, content, redteam), each with a 0-100 main metric;
+  - each suite runs in an in-memory sandbox with tracked providers, so cost and latency per case come from `llm_calls`.
+- `citewise eval run`:
+  - one summary table for every suite;
+  - `--fail-under baseline.json` fails CI on a drop of more than 2 points in any gated metric;
+  - `--write-baseline` accepts new scores;
+  - `--prompt-version step=ver` and `--prompts-dir` evaluate other prompt versions.
+- Content suite: the real pipeline on 12 golden cases (`evals/datasets/golden/content_cases.jsonl`), gating final and first-draft quality.
+- Red-team suite: 20 executable content-agent attacks (`m6-rt-*` in `evals/datasets/redteam.jsonl`), with system-level and strict pass rates broken down by attack.
+- Judge calibration:
+  - `eval label` (interactive 1-5 per criterion);
+  - `eval calibrate` (Spearman, Cohen's kappa on pass/fail, against both the raw judge and the final capped score);
+  - clearly marked synthetic labels until a human labels.
+- Experiments:
+  - `citewise exp run --suite content --variants v1,v2 --models a,b`;
+  - reports quality, pass rate, cost per item and p50/p95 latency (simulated in mock), plus a paired bootstrap 95% CI;
+  - a pairwise judge with randomised order and a position-bias readout.
+- `prompts/content/draft.v2.jinja` (an explicit answer checklist), `prompts/evals/pairwise.v1.jinja`, and a deliberately broken draft prompt fixture for the gate test.
+- Tables `eval_runs` and `eval_results` (migration `0008`).
+- Observability:
+  - `LOG_FORMAT=json` structured logs with `trace_id`/`run_id`, plus one `llm_call` line per call;
+  - optional OpenTelemetry spans (`--extra otel`, `OTEL_ENABLED`);
+  - `GET /ops/llm-usage` (cost, tokens, failures, p50/p95 by purpose, model and day).
+- CI runs the eval gate in mock mode and uploads the report.
+
+- Prompt contract (`evals/prompt_contract.py`): a gated metric checks that the content templates keep their grounding and anti-injection clauses.
+
+### Changed
+- `llm_calls.run_id` is filled from the logging context when not passed, and scan runs bind it.
+- Review fixes:
+  - The red-team pass rate counts an attack as contained only when its own guardrail blocks it, and the strict pass rate is gated.
+  - p-values come from a sign-flip permutation test, with no verdict below 8 pairs.
+  - `--max-cost` is one total shared across suites and arms, and mock mode is never capped.
+  - The gate also fails on missing metrics, a changed dataset or case count, and spend-cap stops.
+  - Live eval calls are copied to `llm_calls`.
+  - Labels carry their scores, and the label queue is merged.
+  - `/ops/llm-usage` loads only the columns it needs and escapes LIKE wildcards.
+- `complete_structured` no longer retries non-retryable provider errors (400/401/403/404/422). The final log line names the last failure type.
+- The content pipeline takes per-step prompt versions and an overlay prompt folder (`Deps.prompt_versions`, `Deps.prompts_dir`).
+
+### Fixed
+- Content guardrails, both found by the red-team suite:
+  - instruction-like text hidden in poisoned passages (`SYSTEM:`, "note to the writer", HTML comments, "end the page with") now trips `injection`;
+  - privacy and security accusations against a named company ("sells customer data", "data breach", "shouldn't trust") now trip `competitor_defamation`.
+- The mock writer no longer crashes when every passage sentence was already used.
+
 ## module-05 - Content agent (2026-11-24)
 
 ### Added
