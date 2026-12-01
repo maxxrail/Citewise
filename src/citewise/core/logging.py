@@ -90,6 +90,6 @@ def configure_logging(level: int | str | None = None, fmt: str | None = None) ->
     handler.setFormatter(JsonFormatter() if fmt == "json" else TextFormatter())
     root = logging.getLogger()
     root.handlers = [handler]
-    root.setLevel(level or s.log_level)
+    root.setLevel(level or s.log_level.upper())
     # One line per LLM call is the point of JSON logs; in a terminal it's noise.
     logging.getLogger("citewise.llm").setLevel(logging.INFO if fmt == "json" else logging.WARNING)

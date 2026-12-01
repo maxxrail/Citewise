@@ -66,9 +66,14 @@ def write_label_queue(results: list[SuiteResult], path: Path | None = None) -> i
     if not rows:
         return 0
     path = path or LABEL_QUEUE
+    # Merge, don't overwrite: a page someone may be labelling must not vanish because a
+    # later run (one suite only, or live mode) produced different pages.
+    merged = {(q["case_id"], q["page_sha"]): q for q in (load_jsonl(path) if path.exists() else [])}
+    merged.update({(r["case_id"], r["page_sha"]): r for r in rows})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in merged.values()),
+        encoding="utf-8",
     )
     return len(rows)
 
@@ -134,46 +139,59 @@ def _thresholds() -> dict[str, int]:
 def calibrate(
     queue: list[dict[str, Any]], labels: list[dict[str, Any]], source: str
 ) -> Calibration:
+    """Labels written by `eval label` carry the judge/final scores they were given next to,
+    so they don't depend on the current queue; older labels are matched by page hash."""
     by_page = {(q["case_id"], q["page_sha"]): q for q in queue}
     # The newest label per page wins (a labeller can revise a score by labelling again).
     latest: dict[tuple[str, str], dict[str, Any]] = {}
     for lab in labels:
         latest[(lab["case_id"], lab["page_sha"])] = lab
-    matched = [(by_page[k], lab) for k, lab in latest.items() if k in by_page]
+    matched = []
+    for key, lab in latest.items():
+        ref = lab if lab.get("judge") and lab.get("final") else by_page.get(key)
+        if ref is not None:
+            matched.append((ref, lab))
     cal = Calibration(source, len(latest), len(matched), len(latest) - len(matched))
     th = _thresholds()
-    per_crit: dict[str, tuple[list[float], list[float], list[float]]] = {}
+
+    def triple(
+        ref: dict[str, Any], lab: dict[str, Any], c: str
+    ) -> tuple[float, float, float] | None:
+        j, f, h = (
+            ref.get("judge", {}).get(c),
+            ref.get("final", {}).get(c),
+            lab.get("scores", {}).get(c),
+        )
+        if j is None or f is None or h is None:  # missing is not a score of 0
+            return None
+        return float(j), float(f), float(h)
+
     for c in CRITERIA:
-        pairs = [
-            (float(q["judge"].get(c) or 0), float(q["final"].get(c) or 0), float(lab["scores"][c]))
-            for q, lab in matched
-            if c in lab.get("scores", {})
-        ]
+        pairs = [t for ref, lab in matched if (t := triple(ref, lab, c)) is not None]
         j, f, h = ([p[i] for p in pairs] for i in range(3))
-        per_crit[c] = (j, f, h)
         cal.rows.append(_agree(c, j, f, h, th[c]))
-    # Overall: mean score across criteria; pass = every criterion at its threshold.
-    j_all = [sum(per_crit[c][0][k] for c in CRITERIA) / len(CRITERIA) for k in range(cal.n_matched)]
-    f_all = [sum(per_crit[c][1][k] for c in CRITERIA) / len(CRITERIA) for k in range(cal.n_matched)]
-    h_all = [sum(per_crit[c][2][k] for c in CRITERIA) / len(CRITERIA) for k in range(cal.n_matched)]
-
-    def all_pass(i: int, k: int) -> bool:
-        return all(per_crit[c][i][k] >= th[c] for c in CRITERIA)
-
-    hp = [all_pass(2, k) for k in range(cal.n_matched)]
-    jp = [all_pass(0, k) for k in range(cal.n_matched)]
-    fp = [all_pass(1, k) for k in range(cal.n_matched)]
-    n = cal.n_matched or 1
+    # Overall: only labels with every criterion; mean score, pass = every criterion passes.
+    full = []
+    for ref, lab in matched:
+        ts = [triple(ref, lab, c) for c in CRITERIA]
+        if all(t is not None for t in ts):
+            full.append([t for t in ts if t is not None])
+    mean = [[sum(t[i] for t in row) / len(CRITERIA) for row in full] for i in range(3)]
+    passes = [
+        [all(t[i] >= th[c] for t, c in zip(row, CRITERIA, strict=True)) for row in full]
+        for i in range(3)
+    ]
+    n = len(full) or 1
     cal.rows.append(
         CriterionAgreement(
             "overall",
-            cal.n_matched,
-            spearman(j_all, h_all),
-            spearman(f_all, h_all),
-            cohen_kappa(jp, hp),
-            cohen_kappa(fp, hp),
-            sum(a == b for a, b in zip(jp, hp, strict=True)) / n,
-            sum(a == b for a, b in zip(fp, hp, strict=True)) / n,
+            len(full),
+            spearman(mean[0], mean[2]),
+            spearman(mean[1], mean[2]),
+            cohen_kappa(passes[0], passes[2]),
+            cohen_kappa(passes[1], passes[2]),
+            sum(a == b for a, b in zip(passes[0], passes[2], strict=True)) / n,
+            sum(a == b for a, b in zip(passes[1], passes[2], strict=True)) / n,
         )
     )
     return cal

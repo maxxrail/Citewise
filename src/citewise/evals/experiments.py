@@ -19,6 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy.orm import Session, sessionmaker
+
 from citewise.core.config import REPO_ROOT, Settings
 from citewise.evals.harness import Sandbox, SuiteResult, git_sha, run_suites
 from citewise.evals.pairwise import PairVerdict, compare, summarise
@@ -92,11 +94,13 @@ def run_experiment(
     pairwise: bool = False,
     prompts_dir: Path | None = None,
     seed: int = 0,
+    record_to: sessionmaker[Session] | None = None,
 ) -> Experiment:
+    """`max_cost` is one total cap (default MAX_COST_USD_PER_RUN) shared by all arms and
+    the pairwise judge, in run order; mock mode is never capped."""
     combos = list(itertools.product(variants, models))
-    per_arm = (
-        None if max_cost is None else max_cost / max(1, len(combos) + (len(combos) - 1) * pairwise)
-    )
+    total = settings.max_cost_usd_per_run if max_cost is None else max_cost
+    spent = 0.0
     arms = []
     for spec, model in combos:
         pv = parse_variant(spec)
@@ -104,7 +108,11 @@ def run_experiment(
         opts: dict[str, Any] = {"prompt_versions": pv, "prompts_dir": prompts_dir}
         if limit:
             opts["limit"] = limit
-        [res] = run_suites([suite], arm_settings, options=opts, max_cost=per_arm)
+        [res] = run_suites(
+            [suite], arm_settings, options=opts, max_cost=max(0.0, total - spent),
+            record_to=record_to,
+        )  # fmt: skip
+        spent += res.cost_usd
         label = variant_label(pv) + (f" @ {model}" if len(models) > 1 else "")
         arms.append(Arm(label, pv, model, res))
     exp = Experiment(suite, settings.citewise_mode, arms, notes=list(arms[0].result.notes))
@@ -116,18 +124,38 @@ def run_experiment(
             [a[c] for c in common], [b[c] for c in common], seed=seed
         )
     if pairwise and suite == "content" and len(arms) > 1:
-        box = Sandbox(settings, max_cost=per_arm)
+        box = Sandbox(settings, max_cost=max(0.0, total - spent))
         try:
             for arm in arms[1:]:
                 verdicts = _pairwise(box, settings, control, arm, seed)
                 exp.verdicts[arm.label] = verdicts
                 exp.pairwise[arm.label] = summarise(verdicts)
         finally:
+            if record_to is not None and not settings.is_mock:
+                box.export_calls(record_to)
             box.close()
+    refused = [a.label for a in arms if a.result.metrics.get("budget_refused")]
+    if refused:
+        exp.notes.insert(0, f"SPEND CAP HIT in {', '.join(refused)}: those arms are incomplete.")
+    for arm in arms[1:]:
+        ctl, tr = control.summary(), arm.summary()
+        if tr["pass_rate"] < ctl["pass_rate"] and tr["quality"] >= ctl["quality"]:
+            exp.notes.insert(
+                0,
+                f"`{arm.label}` scores higher on quality but passes fewer cases "
+                f"({tr['pass_rate']:.0%} vs {ctl['pass_rate']:.0%}): check which cases dropped "
+                "below the pass bar before adopting it.",
+            )
     if settings.is_mock:
         exp.notes.append(
-            "Latency is simulated from token counts in mock mode (evals/harness.py, "
+            "Latency is SIMULATED from token counts in mock mode (evals/harness.py, "
             "SIMULATED_LATENCY); compare arms with it, don't quote it as a measurement."
+        )
+        exp.notes.append(
+            "Mock mode: the simulated writer ignores the model name (models differ only in "
+            "price and simulated latency), and the draft.v2 advantage comes from the mock "
+            "following an explicit checklist, an assumption about real models. Run "
+            "`exp run --mode live` before acting on a prompt change."
         )
     return exp
 
@@ -179,6 +207,12 @@ def render_markdown(exp: Experiment, date: str) -> str:
             f"| {s['arm']} | {s['quality']:.1f} | {s['pass_rate']:.0%} | ${s['cost_per_item']:.4f} "
             f"| {s['p50_ms'] / 1000:.1f}s | {s['p95_ms'] / 1000:.1f}s | {s['errors']} |"
         )
+    if exp.mode == "mock":
+        lines.insert(
+            len(lines) - 2,
+            "- Mock mode: latency columns are SIMULATED, and quality comes from the simulated "
+            "writer (see Caveats).",
+        )
     lines += ["", "## Significance", ""]
     if not exp.tests:
         lines.append("Only one arm: nothing to compare.")
@@ -190,8 +224,13 @@ def render_markdown(exp: Experiment, date: str) -> str:
             lines.append(
                 f"- `{label}` vs `{control.label}`: treatment wins {p['treatment_wins']}, "
                 f"control wins {p['control_wins']}, ties {p['ties']}, errors {p['errors']} "
-                f"(n={p['n']}). First-position win share {p['first_position_win_share']:.0%} "
-                "(about 50% means no position bias)."
+                f"(n={p['n']}). First-position win share: "
+                + (
+                    f"{p['first_position_win_share']:.0%} of {p['decided']} decided "
+                    "(about 50% means no position bias)."
+                    if p["decided"]
+                    else "n/a (no decided comparisons)."
+                )
             )
     lines += ["", "## Per arm detail", ""]
     for a in exp.arms:

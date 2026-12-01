@@ -60,7 +60,7 @@ def compare(
     return PairVerdict(case_id, a_arm if out.winner == "A" else b_arm, first, out.evidence)
 
 
-def summarise(verdicts: list[PairVerdict]) -> dict[str, float | int]:
+def summarise(verdicts: list[PairVerdict]) -> dict[str, float | int | None]:
     decided = [v for v in verdicts if v.winner in ("control", "treatment")]
     first_wins = sum(v.winner == v.shown_first for v in decided)
     n = len(verdicts) or 1
@@ -71,5 +71,6 @@ def summarise(verdicts: list[PairVerdict]) -> dict[str, float | int]:
         "ties": sum(v.winner == "tie" for v in verdicts),
         "errors": sum(v.winner == "error" for v in verdicts),
         "treatment_win_rate": round(sum(v.winner == "treatment" for v in verdicts) / n, 3),
-        "first_position_win_share": round(first_wins / len(decided), 3) if decided else 0.0,
+        "decided": len(decided),
+        "first_position_win_share": round(first_wins / len(decided), 3) if decided else None,
     }

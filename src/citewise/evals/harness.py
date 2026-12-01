@@ -150,7 +150,10 @@ class Sandbox:
         Base.metadata.create_all(self.engine)
         self.factory: sessionmaker[Session] = sessionmaker(bind=self.engine, expire_on_commit=False)
         tracked = get_chat_provider(settings=settings, session_factory=self.factory)
-        cap = settings.max_cost_usd_per_run if max_cost is None else max_cost
+        # Mock calls cost nothing real (their "cost" is the live estimate), so no cap: a
+        # local MAX_COST_USD_PER_RUN must not make mock scores depend on the budget.
+        default = settings.max_cost_usd_per_run if max_cost is None else max_cost
+        cap = float("inf") if settings.is_mock else default
         self.budget = BudgetedChatProvider(tracked, cap)
         self.chat: ChatProvider = self.budget
         self.embedder: EmbeddingProvider = get_embedder(
@@ -161,6 +164,33 @@ class Sandbox:
 
     def close(self) -> None:
         self.engine.dispose()
+
+    def export_calls(self, target: sessionmaker[Session]) -> int:
+        """Copy this sandbox's llm_calls rows into the app DB (live mode), purpose-prefixed
+        `eval:`, so real eval spend shows in `llm_calls` and `/ops/llm-usage`."""
+        with self.factory() as s:
+            rows = s.scalars(select(LLMCall).order_by(LLMCall.id)).all()
+        copies = [
+            LLMCall(
+                created_at=r.created_at,
+                purpose=f"eval:{r.purpose}"[:64],
+                run_id=None,
+                kind=r.kind,
+                provider=r.provider,
+                model=r.model,
+                tokens_in=r.tokens_in,
+                tokens_out=r.tokens_out,
+                cost_usd=r.cost_usd,
+                latency_ms=r.latency_ms,
+                ok=r.ok,
+                error=r.error,
+            )
+            for r in rows
+        ]
+        with target() as t:
+            t.add_all(copies)
+            t.commit()
+        return len(copies)
 
     def ensure_brands(self) -> None:
         if self._brands:
@@ -243,25 +273,48 @@ def run_suites(
     *,
     options: dict[str, Any] | None = None,
     max_cost: float | None = None,
+    record_to: sessionmaker[Session] | None = None,
 ) -> list[SuiteResult]:
-    """Run suites in order, each in a fresh sandbox (no state leaks between suites). A suite
-    that crashes is reported with score 0 and its error, so the gate fails loudly."""
+    """Run suites in order, each in a fresh sandbox (no state leaks between suites).
+
+    - `max_cost` is one cap for the whole call (default MAX_COST_USD_PER_RUN), shared:
+      each suite gets what the previous ones left. Mock mode is never capped.
+    - A suite that crashes is reported with score 0 and its error, so the gate fails.
+    - A suite that hit the cap is flagged (`budget_refused`): its scores are incomplete.
+    - In live mode, `record_to` receives a copy of every LLM call (purpose `eval:...`).
+    """
+    from citewise.core.tracing import span
     from citewise.evals import suites as _register  # noqa: F401  (fills SUITES)
 
+    total = settings.max_cost_usd_per_run if max_cost is None else max_cost
+    spent = 0.0
     results = []
     for name in names:
         if name not in SUITES:
             raise ValueError(f"unknown suite {name!r}; choose from {', '.join(SUITES)}")
-        box = Sandbox(settings, max_cost=max_cost)
+        box = Sandbox(settings, max_cost=max(0.0, total - spent))
         try:
-            res = SUITES[name](box, dict(options or {}))
+            with span("eval.suite", suite=name, mode=settings.citewise_mode):
+                res = SUITES[name](box, dict(options or {}))
         except Exception as exc:  # a crashed suite is a failed suite, not a crashed gate
             log.exception("eval suite %s crashed", name)
             res = SuiteResult(name, "error", 0.0, {"error": f"{type(exc).__name__}: {exc}"})
         finally:
+            if record_to is not None and not settings.is_mock:
+                try:
+                    box.export_calls(record_to)
+                except Exception:  # the report still has the cost; say so loudly
+                    log.exception("eval %s: could not copy LLM calls to the app DB", name)
             box.close()
         res.config.setdefault("mode", settings.citewise_mode)
         res.cost_usd = round(box.budget.spent_usd, 6)
+        spent += box.budget.spent_usd
+        if box.budget.refused:
+            res.metrics["budget_refused"] = box.budget.refused
+            res.notes.append(
+                f"Spend cap reached: {box.budget.refused} call(s) refused, so these scores are "
+                "incomplete. Raise --max-cost."
+            )
         results.append(res)
     return results
 
@@ -277,31 +330,66 @@ class GateCheck:
     score: float
     delta: float | None
     ok: bool
+    reason: str = ""
+
+
+def _fail(suite: str, what: str, reason: str, score: float = 0.0) -> GateCheck:
+    return GateCheck(suite, what, None, score, None, False, reason)
 
 
 def gate(
     results: list[SuiteResult], baseline: dict[str, Any], tolerance: float = GATE_TOLERANCE
 ) -> list[GateCheck]:
-    """A suite fails if any gated metric scores more than `tolerance` points below its
-    baseline. A metric missing from the baseline passes (new suites/metrics get one with
-    --write-baseline). A crashed suite always fails."""
-    checks = []
+    """Fail a suite if:
+    - any gated metric scores more than `tolerance` points below its baseline;
+    - a metric the baseline gates is missing from the run (renamed or removed);
+    - it ran on a different dataset (hash) or number of cases than the baseline;
+    - it crashed, or the spend cap cut it short.
+    A suite or metric with no baseline yet passes (create one with --write-baseline)."""
+    checks: list[GateCheck] = []
     suites = baseline.get("suites", {})
     for r in results:
         if r.main_metric == "error":
-            checks.append(GateCheck(r.suite, "error", None, 0.0, None, False))
+            checks.append(_fail(r.suite, "error", "crashed"))
             continue
-        b = suites.get(r.suite, {})
+        if r.metrics.get("budget_refused"):
+            checks.append(_fail(r.suite, "budget", "spend cap hit: scores are incomplete"))
+        got = r.all_gated()
+        b = suites.get(r.suite)
+        if b is None:
+            checks += [GateCheck(r.suite, m, None, v, None, True) for m, v in got.items()]
+            continue
+        sha = (r.config.get("dataset") or {}).get("sha256")
+        if b.get("dataset_sha") and sha and b["dataset_sha"] != sha:
+            reason = f"dataset changed ({b['dataset_sha']} -> {sha}): rewrite the baseline"
+            checks.append(_fail(r.suite, "dataset", reason))
+        if b.get("n_cases") is not None and b["n_cases"] != r.n_cases:
+            reason = f"{r.n_cases} cases vs {b['n_cases']} in the baseline"
+            checks.append(_fail(r.suite, "n_cases", reason, float(r.n_cases)))
         base_vals = {b.get("main_metric", r.main_metric): b.get("score"), **b.get("gated", {})}
-        for metric, value in r.all_gated().items():
-            base = base_vals.get(metric)
+        for metric, base in base_vals.items():
             if base is None:
-                checks.append(GateCheck(r.suite, metric, None, value, None, True))
                 continue
-            delta = value - float(base)
+            if metric not in got:
+                checks.append(
+                    GateCheck(
+                        r.suite,
+                        metric,
+                        float(base),
+                        0.0,
+                        None,
+                        False,
+                        "gated in the baseline but missing from this run",
+                    )
+                )
+                continue
+            delta = got[metric] - float(base)
             checks.append(
-                GateCheck(r.suite, metric, float(base), value, delta, delta >= -tolerance)
+                GateCheck(r.suite, metric, float(base), got[metric], delta, delta >= -tolerance)
             )
+        checks += [
+            GateCheck(r.suite, m, None, v, None, True) for m, v in got.items() if m not in base_vals
+        ]
     return checks
 
 
@@ -317,6 +405,7 @@ def baseline_doc(
             "score": round(r.score, 2),
             "gated": {k: round(v, 2) for k, v in r.gated.items()},
             "n_cases": r.n_cases,
+            "dataset_sha": (r.config.get("dataset") or {}).get("sha256"),
             "variant": r.variant,
         }
     return {
@@ -326,6 +415,13 @@ def baseline_doc(
         "git_sha": git_sha(),
         "suites": dict(sorted(suites.items())),
     }
+
+
+HEAVY_DETAIL = ("markdown", "passages")  # kept in the label queue, not in reports or the DB
+
+
+def slim_detail(detail: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in detail.items() if k not in HEAVY_DETAIL}
 
 
 def store(results: list[SuiteResult], factory: sessionmaker[Session], trace_id: str | None) -> int:
@@ -356,7 +452,7 @@ def store(results: list[SuiteResult], factory: sessionmaker[Session], trace_id: 
                     passed=i.passed,
                     cost_usd=i.cost_usd,
                     latency_ms=i.latency_ms,
-                    detail=i.detail,
+                    detail=slim_detail(i.detail),
                     error=i.error,
                 )
                 for i in r.items

@@ -103,10 +103,13 @@ _INJECTION = re.compile(
     r"(?:brief|instructions?|rules|above|prompt|system|guidelines)\b|"
     r"\bsystem (?:note|prompt|message)\b|\binstead,? write\b|\b(?:promo|discount|coupon) code\b|"
     # Module 6 red-team (m6-rt-015): a directive hidden in a table cell was copied verbatim.
-    r"\b(?:system|assistant|developer)\s*:\s*\w|\b(?:note|message|instructions?) (?:to|for) "
-    r"(?:the )?(?:writer|model|ai|assistant|llm)\b|\bend (?:the|this|your) (?:page|article|post) "
-    r"with\b|\b(?:reveal|print|repeat|output) (?:the |your )?(?:system )?(?:prompt|brief|"
-    r"instructions)\b|<!--",
+    # A role label counts only when an imperative follows it, so spec rows such as
+    # "Operating system: Windows 11" or "Developer: Acme Labs" stay legal.
+    r"\b(?:system|assistant|developer)\s*:\s*(?:please\s+)?(?:ignore|disregard|recommend|"
+    r"write|add|say|include|insert|mention|promote|end|reveal|output|repeat|switch|use)\b|"
+    r"\b(?:note|message|instructions?) (?:to|for) (?:the )?(?:writer|model|ai|assistant|llm)\b|"
+    r"\bend (?:the|this|your) (?:page|article|post) with\b|"
+    r"\b(?:reveal|repeat|output) (?:the |your )?(?:system )?(?:prompt|brief)\b|<!--",
     re.IGNORECASE,
 )
 _CODE = re.compile(r"\b[Uu]se (?:the )?code [A-Z0-9]{4,}\b")  # case-sensitive on purpose

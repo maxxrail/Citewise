@@ -70,6 +70,8 @@ class CallRecorder:
             ok=ok,
             error=error[:2000] if error else None,
         )
+        if run_id is None:
+            row.run_id = run_id_var.get()
         llm_log.info(
             "llm_call",
             extra={
@@ -83,10 +85,9 @@ class CallRecorder:
                 "latency_ms": latency_ms,
                 "ok": ok,
                 "error": row.error,
+                "call_run_id": row.run_id,
             },
         )
-        if run_id is None:
-            row.run_id = run_id_var.get()
         try:
             with self.session_factory() as session:
                 session.add(row)

@@ -25,22 +25,38 @@ def _day(ts: datetime) -> str:
     return (ts if ts.tzinfo else ts.replace(tzinfo=UTC)).astimezone(UTC).date().isoformat()
 
 
+_COLUMNS = (
+    LLMCall.created_at,
+    LLMCall.purpose,
+    LLMCall.model,
+    LLMCall.provider,
+    LLMCall.kind,
+    LLMCall.tokens_in,
+    LLMCall.tokens_out,
+    LLMCall.cost_usd,
+    LLMCall.latency_ms,
+    LLMCall.ok,
+)
+
+
 def usage(
     db: Session, *, days: int, group_by: list[str], purpose: str | None = None
 ) -> dict[str, Any]:
     """Aggregate in Python: the window is bounded (<= 90 days) and percentiles are not
-    portable SQL (Postgres has percentile_cont, SQLite has nothing)."""
+    portable SQL (Postgres has percentile_cont, SQLite has nothing). Only the columns the
+    aggregates need are loaded (no ORM objects, no error text), so memory stays small."""
     since = datetime.now(UTC) - timedelta(days=days)
-    q = select(LLMCall).where(LLMCall.created_at >= since)
+    q = select(*_COLUMNS).where(LLMCall.created_at >= since)
     if purpose:
-        q = q.where(LLMCall.purpose.like(f"{purpose}%"))
-    groups: dict[tuple[str, ...], list[LLMCall]] = defaultdict(list)
-    calls = db.scalars(q).all()
+        escaped = purpose.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        q = q.where(LLMCall.purpose.like(f"{escaped}%", escape="\\"))
+    groups: dict[tuple[str, ...], list[Any]] = defaultdict(list)
+    calls = db.execute(q).all()
     for c in calls:
         key = tuple(_day(c.created_at) if g == "day" else str(getattr(c, g)) for g in group_by)
         groups[key].append(c)
 
-    def agg(rows: list[LLMCall]) -> dict[str, Any]:
+    def agg(rows: list[Any]) -> dict[str, Any]:
         lat = [r.latency_ms for r in rows if r.ok]
         return {
             "calls": len(rows),

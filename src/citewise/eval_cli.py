@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,6 @@ exp_app = typer.Typer(help="Offline experiments: prompt versions x models.", no_
 
 ALL_SUITES = ("extract", "intent", "retrieval", "factcheck", "content", "redteam")
 EVAL_REPORT = REPO_ROOT / "evals" / "reports" / "eval_run.md"
-_HEAVY = ("markdown", "passages")  # kept in the label queue, not in committed reports
 
 
 def _set_mode(mode: str | None) -> None:
@@ -41,13 +41,20 @@ def _suites(spec: str) -> list[str]:
     return names
 
 
+_STEPS = ("brief", "outline", "draft", "critique", "revise")
+_VERSION = re.compile(r"^[A-Za-z0-9_-]{1,32}$")  # becomes part of a template file name
+
+
 def _prompt_versions(pairs: list[str]) -> dict[str, str]:
     out = {}
     for p in pairs:
-        step, sep, ver = p.partition("=")
-        if not sep or not step or not ver:
-            raise typer.BadParameter(f"--prompt-version expects step=version, got {p!r}")
-        out[step.strip()] = ver.strip()
+        step, sep, ver = (x.strip() for x in p.partition("="))
+        if not sep or step not in _STEPS or not _VERSION.match(ver):
+            raise typer.BadParameter(
+                f"--prompt-version expects step=version with step in {', '.join(_STEPS)} and a "
+                f"plain version name (letters, digits, - or _), got {p!r}"
+            )
+        out[step] = ver
     return out
 
 
@@ -77,12 +84,13 @@ def _report_md(results: list[Any], checks: list[Any], date: str, trace_id: str) 
 
 
 def _slim(results: list[Any]) -> list[dict[str, Any]]:
+    from citewise.evals import harness
+
     out = []
     for r in results:
         d = r.as_dict()
         for item in d["items"]:
-            for k in _HEAVY:
-                item["detail"].pop(k, None)
+            item["detail"] = harness.slim_detail(item["detail"])
         out.append(d)
     return out
 
@@ -97,7 +105,9 @@ def eval_run(
     write_baseline: bool = typer.Option(
         False, help="Write these scores as the new baseline (to --fail-under or the default)."
     ),
-    max_cost: float | None = typer.Option(None, min=0, help="Spend cap per suite (USD)."),
+    max_cost: float | None = typer.Option(
+        None, min=0, help="Total spend cap for the run, live mode (default MAX_COST_USD_PER_RUN)."
+    ),
     prompt_version: list[str] = typer.Option(
         [], help="Content step template version, e.g. draft=v2 (repeatable)."
     ),
@@ -120,9 +130,15 @@ def eval_run(
     settings = get_settings()
     names = _suites(suite)
     pv = _prompt_versions(prompt_version)
+    if (pv or prompts_dir) and not {"content", "redteam"} & set(names):
+        raise typer.BadParameter("--prompt-version/--prompts-dir only apply to content and redteam")
     options: dict[str, Any] = {"prompt_versions": pv, "prompts_dir": prompts_dir, "limit": limit}
+    # Live eval spend must land in the real llm_calls table too (CLAUDE.md), store or not.
+    record_to = None if settings.is_mock else get_sessionmaker()
     with bind() as trace_id:
-        results = harness.run_suites(names, settings, options=options, max_cost=max_cost)
+        results = harness.run_suites(
+            names, settings, options=options, max_cost=max_cost, record_to=record_to
+        )
     baseline: dict[str, Any] = {}
     if fail_under is not None and fail_under.exists():
         baseline = json.loads(fail_under.read_text(encoding="utf-8"))
@@ -156,6 +172,12 @@ def eval_run(
             typer.echo(
                 f"not stored (database unavailable: {type(exc).__name__}); use --no-store", err=True
             )
+    broken = [
+        r.suite for r in results if r.main_metric == "error" or r.metrics.get("budget_refused")
+    ]
+    if write_baseline and broken:
+        typer.echo(f"Not writing a baseline: {', '.join(broken)} crashed or hit the cap.", err=True)
+        raise typer.Exit(1)
     if write_baseline:
         target = fail_under or harness.BASELINE_PATH
         prev = json.loads(target.read_text(encoding="utf-8")) if target.exists() else None
@@ -166,18 +188,13 @@ def eval_run(
         typer.echo(f"baseline written: {target}")
         return
     failed = [c for c in checks if not c.ok]
-    crashed = [r.suite for r in results if r.main_metric == "error"]
-    if failed or crashed:
+    if failed or broken:
         for c in failed:
-            what = (
-                "crashed"
-                if c.delta is None
-                else f"{c.score:.1f} vs baseline {c.baseline} ({c.delta:+.1f} points)"
-            )
+            what = c.reason or f"{c.score:.1f} vs baseline {c.baseline} ({c.delta:+.1f} points)"
             typer.echo(f"GATE FAIL: {c.suite} {c.metric}: {what}", err=True)
-        for name in crashed:
+        for name in broken:
             if not any(c.suite == name for c in failed):
-                typer.echo(f"SUITE CRASHED: {name}", err=True)
+                typer.echo(f"SUITE INCOMPLETE: {name} crashed or hit the spend cap", err=True)
         raise typer.Exit(1)
 
 
@@ -243,6 +260,10 @@ def eval_label(
                 "case_id": q["case_id"],
                 "page_sha": q["page_sha"],
                 "scores": scores,
+                # What the judge and the pipeline said about this exact page, so the label
+                # stays usable after the queue is regenerated.
+                "judge": q.get("judge", {}),
+                "final": q.get("final", {}),
                 "note": note,
                 "labeler": labeler,
                 "labeled_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -322,6 +343,7 @@ def exp_run(
     ),
 ) -> None:
     """A/B prompt versions and models on the same cases: quality, cost, latency, significance."""
+    from citewise.core.db import get_sessionmaker
     from citewise.core.logging import bind
     from citewise.evals.experiments import run_experiment, write_report
 
@@ -335,6 +357,7 @@ def exp_run(
         exp = run_experiment(
             settings, suite=suite, variants=variant_list, models=model_list, max_cost=max_cost,
             limit=limit, pairwise=pairwise, prompts_dir=prompts_dir, seed=seed,
+            record_to=None if settings.is_mock else get_sessionmaker(),
         )  # fmt: skip
     for a in exp.arms:
         s = a.summary()

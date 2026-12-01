@@ -58,7 +58,6 @@ from citewise.services.structured import complete_structured
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = "c1+brief.v1+outline.v1+draft.v1+critique.v1+revise.v1"
 MAX_LOOPS = 2  # automatic revisions per round
 MAX_PASSAGES = 12
 RUBRIC_PATH = REPO_ROOT / "evals" / "rubrics" / "content.yaml"
@@ -105,8 +104,16 @@ class Deps:
         return self.prompt_versions.get(step, "v1")
 
     def pipeline_version(self) -> str:
+        """Stored on each brief, e.g. "c1+brief.v1+...+draft.v2" (an overlay template is
+        marked "@overlay" so it can't pass for the shipped file of the same name)."""
         steps = ("brief", "outline", "draft", "critique", "revise")
-        return "c1+" + "+".join(f"{s}.{self.version(s)}" for s in steps)
+
+        def tag(step: str) -> str:
+            name = f"content/{step}.{self.version(step)}.jinja"
+            overlaid = self.prompts_dir is not None and (self.prompts_dir / name).exists()
+            return f"{step}.{self.version(step)}" + ("@overlay" if overlaid else "")
+
+        return "c1+" + "+".join(tag(s) for s in steps)
 
 
 def transition(item: ContentItem, new: str) -> None:
