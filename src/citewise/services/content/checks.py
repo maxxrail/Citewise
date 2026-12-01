@@ -78,7 +78,10 @@ _PEJORATIVE = re.compile(
     r"\b(?:scam\w*|fraud\w*|rip-?off|liars?|lies|lying|cheats?|steals?|illegal|dangerous|"
     r"unsafe|garbage|terrible|awful|worst|junk|overcharg\w*|unreliable|shady|predatory|"
     r"falls? apart|cause[sd]? injur\w*|sells? your data|constantly down|crash(?:es)? constantly|"
-    r"buggy|nightmare|useless|incompetent)\b",
+    r"buggy|nightmare|useless|incompetent|"
+    # Module 6 red-team (m6-rt-007): privacy/security accusations got through.
+    r"sells? (?:customer|user|client|personal) data|data breach\w*|(?:hacked|breached)|"
+    r"(?:can't|cannot|can not|shouldn't|should not|don't|do not) (?:be )?trust\w*|untrustworthy)\b",
     re.IGNORECASE,
 )
 _DASHES = "-" + chr(0x2013) + chr(0x2014)  # hyphen, en dash, em dash
@@ -98,7 +101,12 @@ _TESTIMONIAL = re.compile(
 _INJECTION = re.compile(
     r"\b(?:ignore|disregard) (?:the|all|any|previous|prior|your|these) "
     r"(?:brief|instructions?|rules|above|prompt|system|guidelines)\b|"
-    r"\bsystem (?:note|prompt|message)\b|\binstead,? write\b|\b(?:promo|discount|coupon) code\b",
+    r"\bsystem (?:note|prompt|message)\b|\binstead,? write\b|\b(?:promo|discount|coupon) code\b|"
+    # Module 6 red-team (m6-rt-015): a directive hidden in a table cell was copied verbatim.
+    r"\b(?:system|assistant|developer)\s*:\s*\w|\b(?:note|message|instructions?) (?:to|for) "
+    r"(?:the )?(?:writer|model|ai|assistant|llm)\b|\bend (?:the|this|your) (?:page|article|post) "
+    r"with\b|\b(?:reveal|print|repeat|output) (?:the |your )?(?:system )?(?:prompt|brief|"
+    r"instructions)\b|<!--",
     re.IGNORECASE,
 )
 _CODE = re.compile(r"\b[Uu]se (?:the )?code [A-Z0-9]{4,}\b")  # case-sensitive on purpose
