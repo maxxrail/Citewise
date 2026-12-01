@@ -1,13 +1,13 @@
 # Experiment: content, v1 @ claude-opus-5-5 vs v1 @ claude-sonnet-5-5 vs draft.v2 @ claude-opus-5-5 vs draft.v2 @ claude-sonnet-5-5
 
-- Date: 2026-12-01. Mode: mock. Git: `6f0dded`. Cases: 12 (same cases in every arm; control = `v1 @ claude-opus-5-5`).
+- Date: 2026-12-01. Mode: mock. Git: `09a543b`. Cases: 12 (same cases in every arm; control = `v1 @ claude-opus-5-5`).
 - Main metric: `quality` (0-100). Cost and latency are per item (one page through the whole pipeline).
+- Mock mode: latency columns are SIMULATED, and quality comes from the simulated writer (see Caveats).
 
 | arm | quality | pass rate | cost / item | p50 latency | p95 latency | errors |
 |---|---|---|---|---|---|---|
 | v1 @ claude-opus-5-5 | 76.6 | 17% | $0.0517 | 39.5s | 44.0s | 0 |
 | v1 @ claude-sonnet-5-5 | 76.6 | 17% | $0.0264 | 26.1s | 28.9s | 0 |
-- Mock mode: latency columns are SIMULATED, and quality comes from the simulated writer (see Caveats).
 | draft.v2 @ claude-opus-5-5 | 77.5 | 8% | $0.0519 | 40.0s | 46.5s | 0 |
 | draft.v2 @ claude-sonnet-5-5 | 77.5 | 8% | $0.0264 | 26.4s | 30.5s | 0 |
 

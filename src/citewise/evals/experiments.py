@@ -197,6 +197,14 @@ def render_markdown(exp: Experiment, date: str) -> str:
         f"Cases: {control.result.n_cases} (same cases in every arm; control = `{control.label}`).",
         f"- Main metric: `{control.result.main_metric}` (0-100). Cost and latency are per item "
         "(one page through the whole pipeline).",
+        *(
+            [
+                "- Mock mode: latency columns are SIMULATED, and quality comes from the simulated "
+                "writer (see Caveats)."
+            ]
+            if exp.mode == "mock"
+            else []
+        ),
         "",
         "| arm | quality | pass rate | cost / item | p50 latency | p95 latency | errors |",
         "|---|---|---|---|---|---|---|",
@@ -206,12 +214,6 @@ def render_markdown(exp: Experiment, date: str) -> str:
         lines.append(
             f"| {s['arm']} | {s['quality']:.1f} | {s['pass_rate']:.0%} | ${s['cost_per_item']:.4f} "
             f"| {s['p50_ms'] / 1000:.1f}s | {s['p95_ms'] / 1000:.1f}s | {s['errors']} |"
-        )
-    if exp.mode == "mock":
-        lines.insert(
-            len(lines) - 2,
-            "- Mock mode: latency columns are SIMULATED, and quality comes from the simulated "
-            "writer (see Caveats).",
         )
     lines += ["", "## Significance", ""]
     if not exp.tests:
