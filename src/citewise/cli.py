@@ -10,6 +10,7 @@ import typer
 from citewise.content_cli import content_app
 from citewise.core.config import get_settings
 from citewise.core.logging import configure_logging
+from citewise.eval_cli import exp_app
 from citewise.extract_cli import eval_app, extract_app, metrics_app
 from citewise.factcheck_cli import factcheck_app, kb_app
 from citewise.panel_cli import panel_app
@@ -25,6 +26,7 @@ app.add_typer(eval_app, name="eval")
 app.add_typer(kb_app, name="kb")
 app.add_typer(factcheck_app, name="factcheck")
 app.add_typer(content_app, name="content")
+app.add_typer(exp_app, name="exp")
 app.command()(worker)
 
 
