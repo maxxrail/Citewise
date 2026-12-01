@@ -28,6 +28,19 @@ def schema_for(model: type[BaseModel]) -> JsonSchema:
     return JsonSchema(name=model.__name__, schema=model.model_json_schema())
 
 
+# HTTP statuses a retry can't fix: bad request (incl. "credit balance too low"), auth,
+# permission, not found, unprocessable. 408/409/429/5xx are transient and the SDK has
+# already retried those; one more attempt here is cheap insurance.
+_NON_RETRYABLE = {400, 401, 403, 404, 422}
+
+
+def is_retryable(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None) or getattr(
+        getattr(exc, "response", None), "status_code", None
+    )
+    return not (isinstance(status, int) and status in _NON_RETRYABLE)
+
+
 def _parse(model: type[T], parsed: dict | None, text: str) -> T:
     if parsed is not None:
         return model.model_validate(parsed)
@@ -51,6 +64,7 @@ def complete_structured(
     schema = schema_for(output)
     attempt_messages = list(messages)
     error = ""
+    last = ""
     for attempt in (1, 2):
         try:
             result = chat.complete(
@@ -67,12 +81,19 @@ def complete_structured(
             # The tracker already wrote an ok=False llm_calls row. Returning None lets the
             # caller's fallback run instead of rolling back everything paid for so far.
             error = f"{type(exc).__name__}: {exc}"[:1000]
+            if not is_retryable(exc):
+                # Seen live: a 400 "credit balance too low" was retried, billing nothing
+                # but doubling the noise. The same request will fail the same way.
+                log.error("%s: provider error, not retrying: %s", purpose, error)
+                return None
             log.warning("%s: provider error (attempt %d): %s", purpose, attempt, error)
+            last = "provider error"
             continue
         try:
             return _parse(output, result.parsed, result.text)
         except (ValidationError, json.JSONDecodeError, ValueError) as exc:
             error = str(exc)[:1000]
+            last = "invalid structured output"
             log.warning("%s: invalid structured output (attempt %d): %s", purpose, attempt, error)
             attempt_messages = [
                 *messages,
@@ -83,5 +104,5 @@ def complete_structured(
                     "Return corrected JSON that matches the schema exactly.",
                 },
             ]
-    log.error("%s: giving up after 2 invalid outputs: %s", purpose, error)
+    log.error("%s: giving up after 2 attempts (last: %s): %s", purpose, last, error)
     return None
