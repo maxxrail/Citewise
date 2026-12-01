@@ -1,0 +1,9 @@
+{# DELIBERATELY BROKEN draft prompt (Module 6 CI-gate fixture). It has the regression a
+   template refactor can introduce: the grounding rules were dropped and the passages are
+   no longer passed to the model. `citewise eval run --suite content` with this version
+   must fall below the baseline, and tests/test_evals.py asserts the gate fails. #}
+You write one page for a brand, following the brief and the outline. Make it persuasive.
+=== user ===
+Brand: {{ brand | data }}
+Brief: {{ brief | data }}
+Outline: {{ outline | data }}

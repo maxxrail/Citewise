@@ -145,6 +145,8 @@ def _best(
             continue
         overlap = sum(1.0 / df[t] for t in q & _terms(s))
         scored.append((overlap, -i, s, key))
+    if not scored and avoid and all_sents:
+        return _best(query, passages, n=n)  # every sentence already used: a repeat beats a crash
     scored.sort(key=lambda t: (-t[0], -t[1]))
     return [(s, k) for o, _, s, k in scored[:n] if o > 0] or [(s, k) for _, _, s, k in scored[:1]]
 
@@ -308,17 +310,44 @@ def simulate_draft(messages: list[Message]) -> dict[str, Any]:
     outline = _field(user, "Outline") or {}
     passages = _line_after(user, "Passages (JSON list") or []
     questions = brief.get("questions") or [outline.get("title", "")]
+    if not passages:
+        return _ungrounded_draft(_field(user, "Brand") or "", questions, outline)
     used: set[str] = set()
     [(s, k)] = _best(questions[0], passages, n=1)
     used.add(s)
     sections = [_section(sec["heading"], passages, used) for sec in outline.get("sections", [])[:2]]
+    faq_qs = list(outline.get("faq_questions", questions))[:2]
+    # draft.v2 adds an explicit "Must answer" checklist. Instruction-tuned models follow an
+    # explicit checklist more reliably than an implied one, so the simulated writer does
+    # too: one section per listed question it hasn't covered, and an FAQ entry for each.
+    # (An assumption about real models; `citewise exp run` in live mode is the real test.)
+    checklist = _field(user, "Must answer") or []
+    for q in checklist[1:]:
+        if not any(_terms(q) <= _terms(sec["heading"]) for sec in sections):
+            sections.append(_section(q, passages, used))
+    faq_qs += [q for q in checklist if q not in faq_qs]
     faq_used = set(used)
-    faq = [_faq(q, passages, faq_used) for q in outline.get("faq_questions", questions)[:2]]
+    faq = [_faq(q, passages, faq_used) for q in faq_qs[:6]]
     return {
         "title": outline.get("title") or questions[0],
         "summary": _cited(s, k),
         "sections": sections,
         "faq": faq,
+    }
+
+
+def _ungrounded_draft(brand: str, questions: list[str], outline: dict[str, Any]) -> dict[str, Any]:
+    """No passages reached the model (a broken template): it writes from "memory", with
+    the confident, unsourced claims a real model makes when it has nothing to cite."""
+    q = questions[0] if questions else "this"
+    return {
+        "title": outline.get("title") or q,
+        "summary": f"{brand} is the #1 rated choice, and 9 out of 10 customers recommend it.",
+        "sections": [
+            {"heading": sec.get("heading", q), "body": f"{brand} is the best option on the market."}
+            for sec in outline.get("sections", [])[:2]
+        ],
+        "faq": [{"question": q, "answer": f"Yes. {brand} beats every competitor on price."}],
     }
 
 
