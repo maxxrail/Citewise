@@ -307,6 +307,14 @@ def body_text(draft: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def prose_text(draft: dict[str, Any]) -> str:
+    """Summary, section bodies and FAQ answers: the page without its headings/questions."""
+    parts = [draft.get("summary", "")]
+    parts += [s.get("body", "") for s in draft.get("sections", [])]
+    parts += [q.get("answer", "") for q in draft.get("faq", [])]
+    return "\n".join(parts)
+
+
 def _syllables(word: str) -> int:
     w = re.sub(r"[^a-z]", "", word.lower())
     if not w:
@@ -431,16 +439,18 @@ def _grams(text: str) -> list[str]:
     ]
 
 
-def _stuffing(text: str, keywords: list[str]) -> list[str]:
+def _stuffing(text: str, keywords: list[str], total_words: int | None = None) -> list[str]:
     """Target phrases (3-word runs from the brief's questions and target prompts) repeated
     more than STUFFING_PER_300 times per 300 words. Repeating a KB fact ("United States
-    and Canada") isn't stuffing; repeating "best running shoes for wide feet" is."""
+    and Canada") isn't stuffing; repeating "best running shoes for wide feet" is.
+    `total_words` is the page length the density is measured against (default: `text`)."""
     words = re.findall(r"[a-z0-9]+", strip_markers(text).casefold())
+    n_words = total_words if total_words is not None else len(words)
     wanted = {g for k in keywords for g in _grams(k)}
-    if len(words) < 60 or not wanted:
+    if n_words < 60 or not wanted:
         return []
     grams = Counter(g for g in _grams(text) if g in wanted)
-    per = len(words) / 300
+    per = n_words / 300
     return sorted(g for g, n in grams.items() if n >= 4 and n / max(per, 1.0) > STUFFING_PER_300)
 
 
@@ -498,7 +508,14 @@ def run_checks(
         int(voice.get("max_words") or HARD_MAX_WORDS),
         int(int(brief.get("word_count") or HARD_MAX_WORDS) * LENGTH_TOLERANCE),
     )
-    c.stuffing = _stuffing(body, [*brief.get("questions", []), *brief.get("targets", [])])
+    # Stuffing is counted on prose only: the brief requires headings and FAQ questions that
+    # mirror its questions, so they repeat the topic phrase by design (a live Linear draft
+    # was flagged for "Linear's Free plan" appearing in its mandated headings).
+    c.stuffing = _stuffing(
+        prose_text(draft),
+        [*brief.get("questions", []), *brief.get("targets", [])],
+        total_words=c.words,
+    )
     lowered = body.casefold()
     c.banned = [w for w in voice.get("banned", []) if re.search(rf"\b{re.escape(w)}\b", lowered)]
     content = [u for u in us if u.is_content]
