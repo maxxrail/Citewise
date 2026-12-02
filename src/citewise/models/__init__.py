@@ -3,6 +3,7 @@
 from citewise.models.brand import Brand
 from citewise.models.collect import Answer, Citation, Run, Schedule
 from citewise.models.content import ContentItem, ContentOpportunity, ContentReview, ContentVersion
+from citewise.models.crawl import CrawlEvent, CrawlIngest
 from citewise.models.evals import EvalResult, EvalRun
 from citewise.models.extract import AnswerExtraction, Mention
 from citewise.models.kb import AnswerFactcheck, Claim, KBChunk, KBDoc
@@ -20,6 +21,8 @@ __all__ = [
     "ContentOpportunity",
     "ContentReview",
     "ContentVersion",
+    "CrawlEvent",
+    "CrawlIngest",
     "EvalResult",
     "EvalRun",
     "KBChunk",

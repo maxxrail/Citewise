@@ -1,0 +1,15 @@
+{
+ "_citewise": {
+  "source": [
+   "https://openai.com/adsbot.json"
+  ],
+  "fetched": "2026-12-02",
+  "count": 2
+ },
+ "data": {
+  "cidrs": [
+   "130.131.229.128/25",
+   "20.168.90.128/25"
+  ]
+ }
+}

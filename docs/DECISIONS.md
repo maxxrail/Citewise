@@ -303,3 +303,50 @@ Format: **Decision** — why — alternative rejected.
   - **One total spend cap per command, shared across suites and arms in order, never applied in mock.** Before this, `--max-cost` was per suite, so `eval run --suite all --mode live` could spend six times the cap. A suite cut short by the cap fails the gate instead of reporting partial scores.
   - **The gate also fails** on a metric missing from the run, a changed dataset hash, a changed case count, and a crash. Cross-OS determinism was checked in a Linux container (`ghcr.io/astral-sh/uv:python3.12-bookworm-slim`), and every score matches the Windows baseline exactly.
   - **Labels carry the judge and final scores of the page they were given**, and the label queue is merged rather than overwritten, so a re-run or a live run can't orphan human labels.
+
+## Module 7: AI crawler analytics (2026-12-01)
+
+- **The bot catalog is data with provenance.** `data/bots.yaml` has 30 agents. Each was checked against the vendor's own documentation on 2026-12-01 (doc links are in the file), with category training / search / user / other and the vendor's own words on robots.txt. Gaps are recorded rather than guessed:
+  - Bytespider has no official ByteDance page (`source: none`).
+  - Anthropic documents no full UA strings.
+  - `anthropic-ai` and `claude-web` are legacy tokens.
+  - Google-Extended, Applebot-Extended and Bing's `__usage_ai-training` are robots.txt tokens with no user agent, so they appear only in `crawl robots`.
+  - The AI referrer hosts are a heuristic: no vendor documents them.
+  - `utm_source=chatgpt.com` was documented in OpenAI's publisher FAQ, which has since been replaced.
+  An `other` category was added for OpenAI's ad-review bot (OAI-AdsBot), which fits none of the spec's three.
+- **Verification uses the vendors' published ranges, snapshotted in git.** `ops/bot_ip_ranges/*.json` holds 17 vendor lists downloaded from the official URLs; Amazon's SearchBot page had no machine-readable prefixes. *Why a snapshot:* offline, deterministic tests, and a reviewable diff when ranges change. `citewise crawl refresh-ranges` re-downloads them in live mode. Labels:
+  - `verified` means the IP is in the vendor's ranges.
+  - `spoofed` means the vendor publishes ranges and the IP is outside them.
+  - `unverified` means the vendor publishes none, so the claim can't be checked offline.
+  *Rejected:* reverse-DNS verification (Google, Apple, Common Crawl document it). It costs one network round trip per distinct IP during ingest and breaks determinism; it would make a good asynchronous enrichment job later. Anthropic publishes one list for all its crawlers, so ClaudeBot, Claude-SearchBot and Claude-User verify against the same set.
+- **Only AI traffic becomes rows.** AI-bot hits and AI-referred visits go to `crawl_events`; everything else (people, Googlebot, monitors) is a counter on the ingest row. A 500k-line log becomes about 140k rows, and none of the metrics needs ordinary traffic line by line. *Rejected:* storing every hit (3.5x the rows, for no metric) and daily pre-aggregation only (the top-path, error-path and spoofed-IP lists need row detail).
+- **Core `table.insert()`, not ORM bulk insert.** The first 500k-line ingest into Postgres took **421 s**. Profiling showed parsing, classification and verification take 2.7 s; the rest went to about 2,000 `executemany` round trips. The ORM bulk path splits a batch whenever consecutive rows have different NULL columns, and bot rows (product NULL) and referral rows (bot NULL) interleave. Core batches the whole list through `insertmanyvalues`: **6.8 s** (73k lines/s). After the review's parser hardening (line caps, escaped quotes) it is **10.6 s** (47k lines/s).
+- **Memory is bounded by construction and measured.** Generators run end to end, rows are flushed every 5,000, and lookups go through bounded LRU caches. With `--measure-memory` (tracemalloc), the peak Python heap for 500k lines is 13.0 MB (37 s with tracing on). A test checks that the peak doesn't grow with file size (10k vs 50k lines). tracemalloc measures Python allocations, not process RSS (no psutil dependency); the batch size is the dominant term.
+- **Idempotent per file, warned per window.** The same file (sha256) ingested again replaces its earlier ingest. Different files covering the same hours (a server log and a CDN export of the same traffic) would double-count, so ingest flags the overlapping ingests instead of guessing which to trust. *Rejected:* line-level dedupe (a hash index on every row, and legitimately identical hits do happen).
+- **Crawl metrics exclude spoofed hits everywhere.** Spoofed traffic has its own list (by IP), so "how much does GPTBot crawl us" isn't inflated by scrapers wearing its user agent.
+- **Crawled vs cited** joins crawled paths with the Module 2 citations on the brand's domain or any subdomain. Paths are normalised (no query, `www.` dropped, trailing slash dropped). "Rarely crawled" means at most 10% of the average crawls per crawled path, with a minimum of one. Only content pages actually served count as crawled (status below 400; robots.txt, sitemaps, assets and `wp-*` probes excluded): a crawled 404 is a broken link, already listed under errors. Gemini cites through grounding-redirect URLs whose page is unknown, so those count as domain-only citations.
+- **AI referral sessions:** the same IP from the same AI product with no gap over 30 minutes counts as one visit, and the landing page is its first hit. Only the referred hits are stored; the visitor's later pages carry an internal Referer.
+- **robots.txt follows RFC 9309.** Groups are selected by case-insensitive product token, with `*` as the fallback, and groups naming the same agent are combined. The longest match in octets wins, allow wins ties, `*` and `$` are supported, and `/robots.txt` is always allowed. Only unreserved percent-escapes are decoded. *Note:* Google's documentation says it uses the least restrictive rule on conflicts; the RFC and this tool use allow-on-ties.
+- **The generator is seeded and realistic enough to exercise every metric:**
+  - verified bots come from addresses inside the real published ranges, and spoofed bots from residential-looking IPs outside all of them;
+  - training crawlers sweep old URLs and get 404s, and a deploy window serves 503s;
+  - AI referrals arrive by Referer or utm_source.
+  It uses Python's salted `hash()` nowhere, so the output is byte-identical across runs (tested).
+- **Out of scope: real-time streaming from a CDN.** The design would be:
+  - Cloudflare Logpush or Vercel log drains push NDJSON batches to an HTTPS endpoint or object storage.
+  - A worker consumes from a queue (SQS, Pub/Sub) and runs the same `iter_hits` → classify → verify pipeline on each batch.
+  - Rows go to a time-partitioned `crawl_events` table (Postgres declarative partitioning by day), with hourly rollups for the dashboard.
+  - Idempotency comes from (batch id, line offset) instead of file hash, and range snapshots refresh daily on a schedule.
+  The parsers are already generators over lines, so nothing in the core changes.
+- **Review follow-ups (code-reviewer subagent, 2 High / 8 Medium, all fixed).**
+  - **Gzip and sniffing:** a `.gz` log was detected as CSV and crashed. Detection now reads through the same opener as ingest and sniffs several lines.
+  - **Escaped quotes:** an escaped quote (`\"`) in a Referer silently turned a GPTBot hit into "other". Quoted fields now accept backslash escapes, and trailing fields are allowed.
+  - **IP forms:** IPv4-mapped IPv6 (`::ffff:a.b.c.d`) and `ip:port` were labelled spoofed. An unparseable address is now `unverified`, never `spoofed`.
+    - *Proxy caveat:* behind a CDN or reverse proxy the log may hold the proxy's IP, so every real bot looks spoofed. Ingest warns when a vendor is more than 90% spoofed (at least 50 hits).
+  - **robots.txt ReDoS:** `*` was compiled to `.*`, and a hostile robots.txt (`/*a*a*a*a*a*a*b`) backtracked for over 25 s on a 60-character path. It is now matched with a linear `str.find` glob. RFC 9309 needs only `*` and `$`, for which leftmost placement is exact.
+  - **Time zones:** CSV offsets are converted to UTC (SQLite drops offsets), and Postgres day buckets use `timezone('UTC', ts)` whatever the session time zone.
+  - **Bounded memory, report side:** referral sessions are computed from rows streamed in (ip, product, ts) order, keeping O(1) state. Cached lookups key on at most 2 kB, and the referral cache keys on (host, utm) only.
+  - **Known limits kept:**
+    - Bots without published ranges (Meta, Bytespider, legacy Anthropic tokens) are always `unverified` and counted as crawl. A spoofer can pick one of those tokens.
+    - tracemalloc doesn't see C-level driver memory.
+    - The demo DB's mock citations name only Stridelab's home page, so crawled-vs-cited is exercised by tests rather than by the demo data.

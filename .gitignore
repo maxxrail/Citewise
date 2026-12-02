@@ -21,6 +21,8 @@ htmlcov/
 # Root only: evals/reports/ holds committed eval reports.
 /reports/
 data/logs/*.log
+data/logs/*.csv
+data/logs/*.gz
 !data/logs/.gitkeep
 
 # web

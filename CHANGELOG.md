@@ -8,6 +8,22 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
 - Keyword stuffing is counted on prose only. Headings and FAQ questions that mirror the brief's questions no longer trip it (a live Linear page was failed for "Linear's Free plan" in its mandated headings).
 - If redaction can't clear a guardrail (length, stuffing), finalize hands the reviewer the best earlier version that passed every guardrail, copied forward as a `restored` version, instead of a page `approve` would refuse.
 
+## module-07 - AI crawler analytics (2026-12-01)
+
+### Added
+- Streaming log parsers: Nginx/Apache combined logs (also `.gz`, escaped quotes, extra trailing fields) and CDN CSV exports (Cloudflare Logpush / Vercel columns, BOM, any epoch unit).
+- `data/bots.yaml`: 30 AI crawlers and fetchers (training / search / user / other), checked against vendor docs. Robots-only tokens (Google-Extended, Applebot-Extended, `__usage_ai-training`) are included, and AI referrer hosts and utm sources are flagged as a heuristic.
+- `ops/bot_ip_ranges/`: snapshots of 17 vendor-published IP range lists, used to label hits verified, unverified or spoofed. `citewise crawl refresh-ranges` re-downloads them.
+- Tables `crawl_ingests` and `crawl_events` (migration `0009`).
+- `citewise crawl ingest`: idempotent per file, with an overlap warning, a proxy warning and `--measure-memory`.
+- `citewise crawl report`: bots, daily volume, top paths, errors served to bots, spoofed IPs, crawled-vs-cited (Module 2 citations), and AI-referral sessions by landing page.
+- `citewise crawl robots`: RFC 9309 evaluation per bot and path, linear-time wildcards.
+- `GET /brands/{id}/crawl/report` and `GET /brands/{id}/crawl/ingests`.
+- `scripts/gen_logs.py`: a seeded synthetic log (500k lines by default) with verified and spoofed bots and AI referrals.
+
+### Performance
+- A 500k-line ingest into Postgres takes 10.6 s with a 13 MB peak heap. The first version took 421 s: ORM bulk inserts were split into per-NULL-pattern round trips, and switching to a Core `insert()` fixed it.
+
 ## module-06 - Evals, experiments and observability (2026-12-01)
 
 ### Added

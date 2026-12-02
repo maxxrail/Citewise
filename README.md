@@ -206,6 +206,33 @@ uv run citewise eval calibrate    # judge-human agreement: Spearman, Cohen's kap
   - `GET /ops/llm-usage?days=30&group_by=purpose&group_by=model&group_by=day` reports cost, tokens, failures and p50/p95 latency from `llm_calls`.
 - Eval runs are stored in `eval_runs` / `eval_results` (migration `0008`) when the DB is reachable. Pass `--no-store` to skip that.
 
+### 10. AI crawler analytics (Module 7)
+
+See which AI bots crawl the site, which are real, and how crawling lines up with what the answer engines cite:
+
+```powershell
+uv run python scripts/gen_logs.py                                   # 500k-line demo log -> data/logs/sample_access.log
+uv run citewise crawl ingest Stridelab data/logs/sample_access.log  # ~11 s into Postgres; --measure-memory for peak heap
+uv run citewise crawl report Stridelab --days 7                      # the metrics below (--json for machines)
+uv run citewise crawl robots path\to\robots.txt --paths /,/pricing,/blog   # which AI bots are allowed where
+$env:CITEWISE_MODE="live"; uv run citewise crawl refresh-ranges      # re-download vendor IP ranges
+```
+
+- **Formats:** Nginx/Apache combined logs (also `.gz`) and CDN CSV exports (Cloudflare Logpush or Vercel-style columns, detected automatically). Parsing is streaming, so a 1M-line log takes the same memory as a small one.
+- **Bots:** `data/bots.yaml` lists 30 AI agents from OpenAI, Anthropic, Perplexity, Google, Apple, Common Crawl, Meta, Amazon, DuckDuckGo, Mistral and ByteDance, each tagged training, search, user-triggered or other. Every entry was checked against the vendor's own docs (the date is in the file).
+- **Verification:** a hit is **verified** when its IP is inside the vendor's published ranges (`ops/bot_ip_ranges/`, snapshotted from the official URLs). It is **spoofed** when the vendor publishes ranges and the IP is outside them (anyone can send `GPTBot` in a header), and **unverified** when the vendor publishes none.
+- **AI referrals:** human visits from chatgpt.com, perplexity.ai, gemini.google.com, claude.ai, copilot and others, or with `utm_source=chatgpt.com`.
+- **Report:**
+  - crawl volume by bot and day;
+  - top crawled paths;
+  - 4xx/5xx served to bots, with the worst paths;
+  - spoofed bots by IP;
+  - pages **crawled but never cited** and **cited but rarely crawled**, joined to the Module 2 citations on the brand's domain;
+  - AI-referral sessions by landing page.
+
+  API: `GET /brands/{id}/crawl/report`, `GET /brands/{id}/crawl/ingests`.
+- Re-ingesting the same file replaces it. Overlapping logs from different sources trigger a warning, because they would double-count.
+
 ### Live mode
 
 Set `CITEWISE_MODE=live` and `ANTHROPIC_API_KEY` in `.env`. That one key runs everything Citewise does itself:

@@ -9,7 +9,7 @@
 | 4 | Brand knowledge base and FactCheck | ✅ done | 366 tests; acceptance verified on Postgres + SQLite; live verifier 95.6% / 0% false contradictions on held-out claims; live Linear run done 2026-11-24 |
 | 5 | Content agent | ✅ done | 413 tests; acceptance verified on Postgres + SQLite (mock) 2026-11-24; live content run done 2026-12-01 ($0.25), 2 bugs fixed |
 | 6 | Evals, experiments and observability | ✅ done | 451 tests; acceptance verified in mock 2026-12-01 (CI gate also checked on Linux); human labels and a live experiment still to do |
-| 7 | AI crawler analytics | ⬜ not started | |
+| 7 | AI crawler analytics | ✅ done | 504 tests; 500k-line ingest 10.6 s / 13 MB peak heap on Postgres 2026-12-01 |
 | 8 | Dashboard and ship | ⬜ not started | |
 
 Statuses: ⬜ not started · 🟨 in progress · ✅ done (all acceptance criteria pass) · 🔁 reviewed
@@ -556,3 +556,52 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 2. Label about 20 pages: `uv run citewise eval label`, then `uv run citewise eval calibrate`.
 3. Review the 12 content cases and 20 `m6-rt-*` red-team rows (`reviewed: false`).
 4. Optional live experiment, about $3-5 with the cap: `uv run citewise exp run --mode live --variants v1,v2 --limit 6 --max-cost 5`.
+
+### 2026-12-01 - Module 7 (AI crawler analytics)
+**Built:**
+- **Parsers:** streaming parsers for combined logs (also `.gz`) and Cloudflare/Vercel-style CDN CSV.
+- **Bot catalog** (`data/bots.yaml`): 30 AI agents in 4 categories, checked against vendor docs 2026-12-01 by the api-docs-checker subagent. Gaps are marked: Bytespider has no official doc, and the referrer hosts are a heuristic.
+- **IP ranges:** vendor-published ranges snapshotted from 17 official URLs into `ops/bot_ip_ranges/`, with verification labels verified / unverified / spoofed.
+- **AI referrals:** detected by Referer host or `utm_source`.
+- **Tables:** `crawl_ingests` / `crawl_events` (migration `0009`). Ingest is idempotent per file and warns on overlapping windows.
+- **Report:** `citewise crawl report` covers:
+  - bots and categories, plus crawl volume by day;
+  - top paths;
+  - 4xx/5xx served to bots, and the top error paths;
+  - spoofed IPs;
+  - crawled-but-never-cited and cited-but-rarely-crawled (joined to Module 2 citations);
+  - AI referral sessions by landing page.
+- **Other commands:** `crawl robots` (RFC 9309) and `crawl refresh-ranges` (live), plus `GET /brands/{id}/crawl/report|ingests`.
+- **`scripts/gen_logs.py`:** a seeded 500k-line log with people, verified bots, spoofed bots and AI referrals, in combined or CSV format.
+
+**Acceptance (measured):**
+- **Speed:** a 500k-line synthetic log ingests into Postgres 16 (Docker Desktop on Windows) in **10.6 s**, and SQLite takes about 5 s.
+- **Memory:** measured with `--measure-memory` (tracemalloc peak Python heap): **13.0 MB** for 500k lines (37 s with tracing on). `test_memory_stays_bounded_as_the_log_grows` checks that the peak doesn't grow with file size.
+- **Spoofing:** a spoofed GPTBot is labelled `spoofed` (test).
+- **Report:** `crawl report` prints every metric (CLI test).
+- **robots.txt:** precedence, wildcard, `$`, group-selection and edge-case tests pass.
+
+**Performance finding:** the first ingest took **421 s**. Profiling showed 2.7 s of parsing and the rest in about 2,000 database round trips: ORM bulk insert splits a batch whenever consecutive rows have different NULL columns, and bot and referral rows interleave. Switching to a Core `table.insert()` brought it to 6.8 s.
+
+**Code review:** fixed 2 High, 8 Medium and most Lows (details in DECISIONS, under "Review follow-ups").
+- **High:** `.gz` logs crashed; escaped quotes silently dropped bot hits.
+- **Medium:**
+  - IPv4-mapped IPs and `ip:port` were labelled spoofed;
+  - CSV offsets weren't converted to UTC;
+  - Postgres day buckets depended on the session time zone;
+  - the robots.txt wildcards could hang (ReDoS);
+  - a bad CSV row or a BOM aborted the ingest;
+  - crawled-not-cited included 404s and assets;
+  - report-side memory grew with referral volume.
+- The reviewer's experiment `exp1.py` hung in the ReDoS bug. The review task was stopped; if a `python.exe` running `exp1.py` is still alive, end it in Task Manager.
+
+**Known gaps:**
+- Bots without published ranges are always `unverified`.
+- No reverse-DNS verification (it would make a good async enrichment job).
+- Overlapping logs are warned about, not deduplicated.
+- The demo's mock citations only name Stridelab's home page.
+- Real-time CDN streaming is out of scope (design in DECISIONS).
+
+**Maxx must do:**
+- Nothing is required.
+- Optional: run `crawl ingest` on a real access log from a site you control, and `$env:CITEWISE_MODE="live"; citewise crawl robots https://linear.app/robots.txt --paths /,/docs`.
