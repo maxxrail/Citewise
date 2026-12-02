@@ -134,6 +134,10 @@ class Settings(BaseSettings):
     # request return 403, which is how the public demo can't be changed or cost money.
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     readonly: bool = False
+    # When set, every API route except /health requires "Authorization: Bearer <token>".
+    # The dashboard sends it from its server; required for any deployment that can spend
+    # money (live mode with READONLY off), see docs/DEPLOY.md.
+    api_token: SecretStr | None = None
 
     # Where mock fixtures live. Tests and CI use the repo copy.
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"

@@ -165,3 +165,114 @@ def test_cors_allows_the_dashboard_origin(demo: Any) -> None:
         headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"},
     )
     assert r.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+
+# ---------------------------------------------------------------- code-review fixes
+
+
+def test_api_token_guards_everything_but_health(demo: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    c, _ = demo
+    monkeypatch.setenv("API_TOKEN", "s3cret-token")
+    get_settings.cache_clear()
+    try:
+        assert c.get("/health").status_code in (200, 503)  # open for load balancers
+        assert c.get("/brands").status_code == 401
+        assert c.get("/brands", headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert c.get("/brands", headers={"Authorization": "Bearer s3cret-token"}).status_code == 200
+        assert c.post("/content/1/approve", json={}).status_code == 401
+    finally:
+        monkeypatch.delenv("API_TOKEN")
+        get_settings.cache_clear()
+
+
+def _fresh(demo_db: sqlite3.Connection) -> sessionmaker[Session]:
+    clone = sqlite3.connect(":memory:", check_same_thread=False)
+    demo_db.backup(clone)
+    eng = create_engine("sqlite://", creator=lambda: clone, poolclass=StaticPool)
+    return sessionmaker(bind=eng, expire_on_commit=False)
+
+
+def _counts(factory: sessionmaker[Session]) -> tuple[int, int, int]:
+    with factory() as s:
+        return (
+            int(s.scalar(select(func.count()).select_from(Run)) or 0),
+            int(s.scalar(select(func.count()).select_from(ContentItem)) or 0),
+            int(s.scalar(select(func.count()).select_from(CrawlIngest)) or 0),
+        )
+
+
+SMALL = {"weeks": 2, "size": 12, "log_lines": 3_000, "with_evals": False, "say": lambda _: None}
+
+
+def test_ensure_demo_is_idempotent_and_rebuilds_partial_seeds(demo_db: sqlite3.Connection) -> None:
+    from citewise.models.meta import AppMeta
+    from citewise.services.demo import MARKER, demo_state, ensure_demo
+
+    factory = _fresh(demo_db)
+    settings = get_settings()
+    assert demo_state(factory) == "seeded"
+    before = _counts(factory)
+    assert ensure_demo(factory, settings, **SMALL)[0] == "already seeded"
+    assert _counts(factory) == before  # a second boot adds nothing
+
+    with factory() as s:  # simulate a seed that died before writing the marker
+        s.delete(s.get(AppMeta, MARKER))
+        s.commit()
+    assert demo_state(factory) == "partial"
+    assert ensure_demo(factory, settings, **SMALL)[0] == "seeded"
+    assert _counts(factory) == before and demo_state(factory) == "seeded"  # rebuilt, not doubled
+
+    assert ensure_demo(factory, settings, reset=True, **SMALL)[0] == "seeded"
+    assert _counts(factory) == before
+
+
+def test_ensure_demo_never_mixes_into_real_data(demo_db: sqlite3.Connection) -> None:
+    from citewise.services.demo import demo_state, ensure_demo, reset_demo
+
+    factory = _fresh(demo_db)
+    reset_demo(factory)
+    assert _counts(factory) == (0, 0, 0) and demo_state(factory) == "empty"
+    with factory() as s:
+        linear = s.scalar(select(Brand).where(Brand.name == "Linear"))
+        assert linear is not None
+        s.add(
+            Run(
+                brand_id=linear.id,
+                engines=["openai"],
+                models={},
+                prompt_ids=[],
+                max_cost_usd=1.0,
+                mode="live",
+            )
+        )
+        s.commit()
+    assert demo_state(factory) == "user_data"
+    assert ensure_demo(factory, get_settings(), **SMALL)[0].startswith("skipped")
+    assert _counts(factory)[0] == 1
+
+
+def test_demo_seed_cli_refuses_to_reseed_without_flags(cli_db: str) -> None:
+    from typer.testing import CliRunner
+
+    from citewise.cli import app as cli
+    from citewise.core.db import get_sessionmaker
+
+    with get_sessionmaker()() as s:
+        s.add(Brand(name="Acme", domain="acme.example", category="x"))
+        s.commit()
+        acme = s.scalar(select(Brand.id).where(Brand.name == "Acme"))
+        s.add(
+            Run(
+                brand_id=acme,
+                engines=["openai"],
+                models={},
+                prompt_ids=[],
+                max_cost_usd=1.0,
+                mode="live",
+            )
+        )
+        s.commit()
+    r = CliRunner().invoke(cli, ["demo", "seed"])
+    assert r.exit_code == 1 and "--reset" in r.output
+    r = CliRunner().invoke(cli, ["demo", "seed", "--if-empty"])
+    assert r.exit_code == 0 and "non-demo" in r.output

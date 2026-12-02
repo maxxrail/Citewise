@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from citewise.core.config import get_settings
 from citewise.core.db import get_db
 from citewise.models.brand import Brand
+from citewise.schemas.dashboard import MetricsOut
 from citewise.services.metrics.visibility import (
     Filters,
     NoExtractionsError,
@@ -28,7 +29,7 @@ def _brand(db: Session, brand_id: int) -> Brand:
     return brand
 
 
-@router.get("/brands/{brand_id}/metrics")
+@router.get("/brands/{brand_id}/metrics", response_model=MetricsOut)
 def get_metrics(
     brand_id: int,
     run_id: int | None = Query(None, description="Default: the latest extracted run."),

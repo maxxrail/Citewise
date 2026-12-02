@@ -37,7 +37,10 @@ app.add_typer(demo_app, name="demo")
 
 @demo_app.command("seed")
 def demo_seed(
-    if_empty: bool = typer.Option(False, help="Do nothing if any scan exists (container start)."),
+    if_empty: bool = typer.Option(
+        False, help="Container start: seed only if needed (a partial seed is rebuilt)."
+    ),
+    reset: bool = typer.Option(False, help="Delete the demo brands' data and seed again."),
     weeks: int = typer.Option(4, min=1, max=12, help="Weekly scans per brand."),
     size: int = typer.Option(40, min=5, max=50, help="Prompts per scan."),
     log_lines: int = typer.Option(60_000, min=1_000, help="Synthetic access-log lines per brand."),
@@ -46,15 +49,22 @@ def demo_seed(
     """Two brands x N weekly scans, KB + FactCheck, content drafts, crawler logs, evals:
     every number produced by the real pipeline in mock mode (no keys, no cost)."""
     from citewise.core.db import get_sessionmaker
-    from citewise.services.demo import has_data, seed_demo
+    from citewise.services.demo import demo_state, ensure_demo
 
     factory = get_sessionmaker()
-    if if_empty and has_data(factory):
-        typer.echo("demo seed: data already present, nothing to do")
-        return
-    summary = seed_demo(factory, get_settings(), weeks=weeks, size=size, log_lines=log_lines,
-                        with_evals=evals, say=typer.echo)  # fmt: skip
-    typer.echo(f"demo ready: {summary}")
+    state = demo_state(factory)
+    if not if_empty and not reset and state in ("seeded", "partial", "user_data"):
+        typer.echo(
+            f"demo seed: the database is not empty ({state}). Use --reset to rebuild the demo "
+            "brands, or --if-empty to seed only when needed.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    outcome, summary = ensure_demo(
+        factory, get_settings(), reset=reset, weeks=weeks, size=size, log_lines=log_lines,
+        with_evals=evals, say=typer.echo,
+    )  # fmt: skip
+    typer.echo(f"demo seed: {outcome}" + (f" {summary}" if summary else ""))
 
 
 def _utf8_console() -> None:

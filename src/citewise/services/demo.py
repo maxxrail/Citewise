@@ -18,12 +18,13 @@ import asyncio
 import importlib.util
 import logging
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from citewise.core.config import REPO_ROOT, Settings
@@ -33,11 +34,123 @@ DEMO_BRANDS = ("Stridelab", "Taskflow")  # the brands with recorded mock panel s
 ENGINES = ["openai", "anthropic", "gemini", "perplexity"]
 
 
+MARKER = "demo_seeded"
+LOCK_ID = 7_310_208  # pg_advisory_lock key: one demo seed at a time across processes
+
+
 def has_data(factory: sessionmaker[Session]) -> bool:
     from citewise.models.collect import Run
 
     with factory() as s:
         return bool(s.scalar(select(func.count()).select_from(Run)))
+
+
+def demo_state(factory: sessionmaker[Session]) -> str:
+    """seeded: complete (marker written last). partial: demo brands have data but no
+    marker (a seed died). user_data: someone else's scans exist, so leave it alone.
+    empty: nothing yet."""
+    from citewise.models.brand import Brand
+    from citewise.models.collect import Run
+    from citewise.models.meta import AppMeta
+
+    with factory() as s:
+        if s.get(AppMeta, MARKER) is not None:
+            return "seeded"
+        rows = s.execute(
+            select(Brand.name, func.count(Run.id))
+            .join(Run, Run.brand_id == Brand.id)
+            .group_by(Brand.name)
+        ).all()
+    demo = sum(n for name, n in rows if name in DEMO_BRANDS)
+    other = sum(n for name, n in rows if name not in DEMO_BRANDS)
+    if demo:
+        return "partial"
+    return "user_data" if other else "empty"
+
+
+def reset_demo(factory: sessionmaker[Session]) -> int:
+    """Delete everything the demo seed creates for the demo brands (children first, so it
+    works without database-enforced cascades too) and the marker. Other brands, the
+    llm_calls cost log and eval history are kept. Returns the number of brands reset."""
+    from sqlalchemy import delete
+
+    from citewise.models.brand import Brand
+    from citewise.models.collect import Answer, Citation, Run, Schedule
+    from citewise.models.content import (
+        ContentItem,
+        ContentOpportunity,
+        ContentReview,
+        ContentVersion,
+    )
+    from citewise.models.crawl import CrawlEvent, CrawlIngest
+    from citewise.models.extract import AnswerExtraction, Mention
+    from citewise.models.kb import AnswerFactcheck, Claim, KBChunk, KBDoc
+    from citewise.models.meta import AppMeta
+    from citewise.models.panel import Prompt, Topic
+
+    with factory() as s:
+        ids = list(s.scalars(select(Brand.id).where(Brand.name.in_(DEMO_BRANDS))))
+        if ids:
+            runs = select(Run.id).where(Run.brand_id.in_(ids))
+            answers = select(Answer.id).where(Answer.run_id.in_(runs))
+            items = select(ContentItem.id).where(ContentItem.brand_id.in_(ids))
+            for stmt in (
+                delete(Claim).where(Claim.answer_id.in_(answers)),
+                delete(AnswerFactcheck).where(AnswerFactcheck.answer_id.in_(answers)),
+                delete(Mention).where(Mention.answer_id.in_(answers)),
+                delete(AnswerExtraction).where(AnswerExtraction.answer_id.in_(answers)),
+                delete(Citation).where(Citation.answer_id.in_(answers)),
+                delete(Answer).where(Answer.run_id.in_(runs)),
+                delete(Run).where(Run.brand_id.in_(ids)),
+                delete(Schedule).where(Schedule.brand_id.in_(ids)),
+                delete(ContentReview).where(ContentReview.item_id.in_(items)),
+                delete(ContentVersion).where(ContentVersion.item_id.in_(items)),
+                delete(ContentItem).where(ContentItem.brand_id.in_(ids)),
+                delete(ContentOpportunity).where(ContentOpportunity.brand_id.in_(ids)),
+                delete(CrawlEvent).where(CrawlEvent.brand_id.in_(ids)),
+                delete(CrawlIngest).where(CrawlIngest.brand_id.in_(ids)),
+                delete(KBChunk).where(KBChunk.brand_id.in_(ids)),
+                delete(KBDoc).where(KBDoc.brand_id.in_(ids)),
+                delete(Prompt).where(Prompt.brand_id.in_(ids)),
+                delete(Topic).where(Topic.brand_id.in_(ids)),
+            ):
+                s.execute(stmt)
+        s.execute(delete(AppMeta).where(AppMeta.key == MARKER))
+        s.commit()
+    return len(ids)
+
+
+@contextmanager
+def demo_lock(factory: sessionmaker[Session]) -> Iterator[None]:
+    """Serialise seeds across processes on Postgres (two app machines booting at once
+    must not both seed). A no-op on SQLite, which tests and single processes use."""
+    with factory() as s:
+        if s.get_bind().dialect.name != "postgresql":
+            yield
+            return
+        s.execute(text("SELECT pg_advisory_lock(:k)"), {"k": LOCK_ID})
+        try:
+            yield
+        finally:
+            s.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_ID})
+            s.commit()
+
+
+def ensure_demo(
+    factory: sessionmaker[Session], settings: Settings, *, reset: bool = False, **kw: Any
+) -> tuple[str, dict[str, Any] | None]:
+    """The one entry point (CLI and container start). Under the lock: a complete demo is
+    left alone, a partial one is reset and re-seeded, someone's real data is never mixed
+    with demo data, and `reset=True` rebuilds the demo brands from scratch."""
+    with demo_lock(factory):
+        state = demo_state(factory)
+        if state == "seeded" and not reset:
+            return "already seeded", None
+        if state == "user_data" and not reset:
+            return "skipped: this database holds non-demo scans", None
+        if state in ("partial", "seeded") or reset:
+            reset_demo(factory)
+        return "seeded", seed_demo(factory, settings, **kw)
 
 
 def _gen_logs_module() -> Any:
@@ -163,4 +276,9 @@ def seed_demo(
         )
         store(results, factory, None)
         summary["evals"] = {r.suite: round(r.score, 1) for r in results}
+    from citewise.models.meta import AppMeta
+
+    with factory() as s:  # written last: its presence means the seed completed
+        s.merge(AppMeta(key=MARKER, value=datetime.now(UTC).isoformat(timespec="seconds")))
+        s.commit()
     return summary

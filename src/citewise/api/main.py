@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
+import logging
+
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,13 +24,38 @@ app.add_middleware(
 )
 
 
+OPEN_PATHS = {"/health"}
+
+
 @app.middleware("http")
-async def readonly_guard(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """CITEWISE_READONLY=true: the public demo serves reads only (no approvals, no scans)."""
-    if get_settings().readonly and request.method not in ("GET", "HEAD", "OPTIONS"):
+async def guard(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """API_TOKEN: bearer auth on everything but /health (CORS preflights pass through).
+    READONLY=true: the public demo serves reads only (no approvals, no scans)."""
+    s = get_settings()
+    token = s.api_token.get_secret_value() if s.api_token else ""
+    if token and request.method != "OPTIONS" and request.url.path not in OPEN_PATHS:
+        given = request.headers.get("authorization", "")
+        if not hmac.compare_digest(given.encode(), f"Bearer {token}".encode()):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Missing or wrong API token."},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    if s.readonly and request.method not in ("GET", "HEAD", "OPTIONS"):
         return JSONResponse(status_code=403, content={"detail": "This is a read-only demo."})
     response: Response = await call_next(request)
     return response
+
+
+if (
+    get_settings().citewise_mode == "live"
+    and not get_settings().readonly
+    and not get_settings().api_token
+):
+    logging.getLogger(__name__).warning(
+        "Live mode, writable, and no API_TOKEN: anyone who can reach this API can start paid "
+        "scans. Set API_TOKEN (and send it from the dashboard) before exposing it."
+    )
 
 
 app.include_router(brands.router)

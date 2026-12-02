@@ -8,12 +8,14 @@ from citewise.models.evals import EvalResult, EvalRun
 from citewise.models.extract import AnswerExtraction, Mention
 from citewise.models.kb import AnswerFactcheck, Claim, KBChunk, KBDoc
 from citewise.models.llm_call import LLMCall
+from citewise.models.meta import AppMeta
 from citewise.models.panel import Prompt, Topic
 
 __all__ = [
     "Answer",
     "AnswerExtraction",
     "AnswerFactcheck",
+    "AppMeta",
     "Brand",
     "Citation",
     "Claim",

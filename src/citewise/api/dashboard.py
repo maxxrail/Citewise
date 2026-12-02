@@ -19,6 +19,7 @@ from citewise.models.collect import Answer, Citation, Run
 from citewise.models.evals import EvalRun
 from citewise.models.extract import AnswerExtraction, Mention
 from citewise.models.panel import Prompt, Topic
+from citewise.schemas.dashboard import EvalsOut, PromptAnswersOut, PromptVisibilityOut, RunRow
 from citewise.services.metrics.visibility import NoExtractionsError, latest_extracted_run
 
 router = APIRouter(tags=["dashboard"])
@@ -43,7 +44,7 @@ def _run_id(db: Session, brand: Brand, run_id: int | None) -> int:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
-@router.get("/brands/{brand_id}/prompt-visibility")
+@router.get("/brands/{brand_id}/prompt-visibility", response_model=PromptVisibilityOut)
 def prompt_visibility(
     brand_id: int,
     run_id: int | None = Query(None, description="Default: the latest extracted run."),
@@ -69,14 +70,15 @@ def prompt_visibility(
     if topic is not None:
         q = q.where(Prompt.topic_id == topic)
     rows = db.execute(q).all()
-    brand_rank = {
-        aid: rank
-        for aid, rank in db.execute(
-            select(Mention.answer_id, Mention.rank).where(
-                Mention.answer_id.in_([r[0] for r in rows]), Mention.is_brand.is_(True)
-            )
-        ).all()
-    }
+    brand_rank: dict[int, int | None] = {}
+    for aid, rank in db.execute(
+        select(Mention.answer_id, Mention.rank).where(
+            Mention.answer_id.in_([r[0] for r in rows]), Mention.is_brand.is_(True)
+        )
+    ).all():
+        best = brand_rank.get(aid)
+        # Several brand mentions (alias + name): keep the best (lowest) rank.
+        brand_rank[aid] = rank if best is None else best if rank is None else min(best, rank)
     prompts: dict[int, dict[str, Any]] = {}
     for aid, engine, ok, pid, text, intent, topic_id in rows:
         p = prompts.setdefault(pid, {"prompt_id": pid, "text": text, "intent": intent,
@@ -90,11 +92,13 @@ def prompt_visibility(
     out = sorted(prompts.values(), key=lambda p: (p["topic_id"] or 0, p["text"]))
     for p in out:
         p["mentioned_in"] = sum(e["mentioned"] for e in p["engines"].values())
-    topics = {t.id: t.label for t in db.scalars(select(Topic).where(Topic.brand_id == brand.id))}
+    topics = {
+        str(t.id): t.label for t in db.scalars(select(Topic).where(Topic.brand_id == brand.id))
+    }
     return {"run_id": rid, "topics": topics, "prompts": out}
 
 
-@router.get("/brands/{brand_id}/prompts/{prompt_id}/answers")
+@router.get("/brands/{brand_id}/prompts/{prompt_id}/answers", response_model=PromptAnswersOut)
 def prompt_answers(
     brand_id: int,
     prompt_id: int,
@@ -162,7 +166,7 @@ def prompt_answers(
     }
 
 
-@router.get("/brands/{brand_id}/timeline")
+@router.get("/brands/{brand_id}/timeline", response_model=list[RunRow])
 def timeline(brand_id: int, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     """Runs with their dates, oldest first (labels for the trend chart)."""
     brand = _brand(db, brand_id)
@@ -176,7 +180,7 @@ def timeline(brand_id: int, db: Session = Depends(get_db)) -> list[dict[str, Any
     ]  # fmt: skip
 
 
-@router.get("/ops/evals")
+@router.get("/ops/evals", response_model=EvalsOut)
 def latest_evals(db: Session = Depends(get_db)) -> dict[str, Any]:
     """Newest stored score per eval suite, with the CI baseline for comparison."""
     latest: dict[str, EvalRun] = {}
