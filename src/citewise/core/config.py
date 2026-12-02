@@ -130,6 +130,11 @@ class Settings(BaseSettings):
     otel_enabled: bool = False
     otel_service_name: str = "citewise"
 
+    # Dashboard (Module 8). CORS for the Next.js app; READONLY makes every non-GET API
+    # request return 403, which is how the public demo can't be changed or cost money.
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    readonly: bool = False
+
     # Where mock fixtures live. Tests and CI use the repo copy.
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
     brands_dir: Path = REPO_ROOT / "data" / "brands"

@@ -46,6 +46,42 @@ PAGES = [
     "/sustainability", "/stores", "/size-chart", "/warranty", "/trial", "/reviews",
 ]  # fmt: skip
 OLD_PAGES = ["/products/tempo-v1", "/sale-2024", "/blog/old-post", "/shop?page=12", "/wp-login.php"]
+# Taskflow (the second demo brand) is project-management software, not shoes.
+SITES: dict[str, tuple[list[str], list[str]]] = {
+    "stridelab": (PAGES, OLD_PAGES),
+    "taskflow": (
+        [
+            "/",
+            "/pricing",
+            "/features",
+            "/client-portal",
+            "/integrations",
+            "/about",
+            "/contact",
+            "/compare/taskflow-vs-asana",
+            "/compare/taskflow-vs-monday",
+            "/compare/taskflow-vs-trello",
+            "/for/agencies",
+            "/for/small-teams",
+            "/templates",
+            "/templates/client-onboarding",
+            "/blog",
+            "/blog/agency-project-management",
+            "/blog/move-off-spreadsheets",
+            "/blog/client-approvals",
+            "/docs",
+            "/docs/import-from-trello",
+            "/docs/client-portal-setup",
+            "/security",
+            "/careers",
+            "/changelog",
+            "/status",
+            "/signup",
+            "/login",
+        ],
+        ["/features-2023", "/docs/v1/api", "/blog/old-launch", "/app?page=3", "/wp-login.php"],
+    ),
+}
 ASSETS = [
     "/static/app.js",
     "/static/app.css",
@@ -96,11 +132,12 @@ SPOOF_AS = ["GPTBot", "ClaudeBot", "PerplexityBot", "GPTBot", "ChatGPT-User"]
 
 
 class Gen:
-    def __init__(self, seed: int, start: datetime, days: int) -> None:
+    def __init__(self, seed: int, start: datetime, days: int, site: str = "stridelab") -> None:
+        self.pages, self.old_pages = SITES.get(site, SITES["stridelab"])
         self.r = random.Random(seed)
         self.start, self.span = start, days * 86_400
         self.cat = bots.catalog()
-        self.page_w = [1 / (i + 1) ** 0.9 for i in range(len(PAGES))]  # Zipf-ish popularity
+        self.page_w = [1 / (i + 1) ** 0.9 for i in range(len(self.pages))]  # Zipf-ish popularity
         self.nets: dict[str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]] = {}
         for b in self.cat.bots:
             if b.ranges and b.ranges not in self.nets and bots.ranges(b.ranges) is not None:
@@ -141,7 +178,7 @@ class Gen:
         return self.start + timedelta(seconds=base + self.r.uniform(-30, 30))
 
     def _page(self) -> str:
-        return self.r.choices(PAGES, self.page_w)[0]
+        return self.r.choices(self.pages, self.page_w)[0]
 
     def lines(self, n: int) -> Iterator[tuple[datetime, str, str, str, int, int, str, str]]:
         deploy = (int(n * 0.61), int(n * 0.615))  # a short window serving 503s
@@ -158,7 +195,7 @@ class Gen:
                 )
                 if bot.category in ("training", "search"):
                     path = (
-                        self.r.choice(PAGES + OLD_PAGES + ASSETS[-2:])
+                        self.r.choice(self.pages + self.old_pages + ASSETS[-2:])
                         if self.r.random() < 0.9
                         else self._page()
                     )
@@ -168,10 +205,10 @@ class Gen:
             elif roll < 0.26:  # spoofed AI bot
                 bot = self.cat.by_name(self.r.choice(SPOOF_AS))
                 ip, ua, ref = self.r.choice(self.people[:500]), bot.example, "-"
-                path = self.r.choice(PAGES + OLD_PAGES)
+                path = self.r.choice(self.pages + self.old_pages)
             elif roll < 0.28:  # AI-referred human visit
                 ref_host = self.r.choices([h for h, _ in AI_REFS], [w for _, w in AI_REFS])[0]
-                landing = self.r.choices(PAGES[:20], self.page_w[:20])[0]
+                landing = self.r.choices(self.pages[:20], self.page_w[:20])[0]
                 path = landing + (
                     "?utm_source=chatgpt.com" if not ref_host or self.r.random() < 0.3 else ""
                 )
@@ -184,7 +221,7 @@ class Gen:
                 path = self._page() if self.r.random() < 0.7 else self.r.choice(ASSETS)
                 ref = self.r.choice(HUMAN_REFS)
             status = 200
-            if path in OLD_PAGES:
+            if path in self.old_pages:
                 status = 404 if path != "/wp-login.php" else 403
             elif deploy[0] <= i < deploy[1] and self.r.random() < 0.7:
                 status = 503
@@ -225,13 +262,14 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--start", default="2026-11-16", help="First day (UTC), YYYY-MM-DD.")
+    ap.add_argument("--site", choices=sorted(SITES), default="stridelab", help="Page set to use.")
     a = ap.parse_args()
     out = a.out or Path("data/logs") / (
         "sample_access.log" if a.format == "combined" else "sample_cdn.csv"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     start = datetime.fromisoformat(a.start).replace(tzinfo=UTC)
-    gen = Gen(a.seed, start, a.days)
+    gen = Gen(a.seed, start, a.days, site=a.site)
     (write_combined if a.format == "combined" else write_csv)(gen.lines(a.lines), out)
     print(f"wrote {a.lines:,} lines to {out} ({out.stat().st_size / 1e6:.1f} MB)")
 
