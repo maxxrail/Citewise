@@ -9,7 +9,7 @@
     "lint": "eslint",
     "gen:api": "openapi-typescript openapi.json -o src/lib/api-types.ts",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "next": "16.4.6",
