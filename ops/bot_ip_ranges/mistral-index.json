@@ -1,0 +1,15 @@
+{
+ "_citewise": {
+  "source": [
+   "https://mistral.ai/mistralai-index-ips.json"
+  ],
+  "fetched": "2026-12-02",
+  "count": 2
+ },
+ "data": {
+  "cidrs": [
+   "135.225.57.92/32",
+   "20.240.192.194/32"
+  ]
+ }
+}

@@ -1,0 +1,147 @@
+# AI crawlers and fetchers: what Citewise recognises in web-server logs (Module 7).
+#
+# checked: every entry was checked against the vendor's own documentation on this date
+# (see `docs` per vendor). Entries marked `source: none` have no official vendor page;
+# they are kept because they are common in real logs, and their verification is always
+# "unverified".
+#
+# Fields:
+#   name          user-agent token, as the vendor documents it
+#   match         case-insensitive regex searched in the User-Agent (default: the name)
+#   vendor        company
+#   category      training (collects data that may train models)
+#                 search   (indexes pages for an AI search / answer product)
+#                 user     (fetches a page because a person asked, in real time)
+#                 other    (e.g. ad landing-page review; not one of the three above)
+#   robots_token  token to use in robots.txt (default: the name)
+#   ip_ranges     snapshot key in ops/bot_ip_ranges/ (vendor-published ranges), or absent
+#                 when the vendor publishes none -> such hits are "unverified"
+#   robots        what the vendor says about robots.txt (honored | may_ignore | unstated)
+checked: "2026-12-01"
+
+vendors:
+  openai: https://developers.openai.com/api/docs/bots
+  anthropic: https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler
+  perplexity: https://docs.perplexity.ai/guides/bots
+  google: https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers
+  apple: https://support.apple.com/en-us/119829
+  commoncrawl: https://commoncrawl.org/ccbot
+  meta: https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/
+  amazon: https://developer.amazon.com/amazonbot
+  duckduckgo: https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot
+  mistral: https://docs.mistral.ai/robots/
+  bytedance: none  # no official ByteDance page found on 2026-12-01
+
+bots:
+  # OpenAI
+  - {name: GPTBot, vendor: openai, category: training, ip_ranges: openai-gptbot, robots: honored,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot"}
+  - {name: OAI-SearchBot, vendor: openai, category: search, ip_ranges: openai-searchbot, robots: honored,
+     example: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot"}
+  - {name: ChatGPT-User, vendor: openai, category: user, ip_ranges: openai-chatgpt-user, robots: may_ignore,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"}
+  - {name: OAI-AdsBot, vendor: openai, category: other, ip_ranges: openai-adsbot, robots: unstated,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-AdsBot/1.0; +https://openai.com/adsbot"}
+
+  # Anthropic: one published range list for its crawlers (not split per bot); no full UA
+  # strings are documented, so `example` is the token in a generic compatible UA.
+  - {name: ClaudeBot, vendor: anthropic, category: training, ip_ranges: anthropic, robots: honored,
+     match: 'ClaudeBot', example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)"}
+  - {name: Claude-SearchBot, vendor: anthropic, category: search, ip_ranges: anthropic, robots: honored,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0)"}
+  - {name: Claude-User, vendor: anthropic, category: user, ip_ranges: anthropic, robots: honored,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0)"}
+  # Claude-Agent publishes identity via the SAIL draft (claude.com/.well-known/sail), not
+  # an IP list we can snapshot, so it is unverified here.
+  - {name: Claude-Agent, vendor: anthropic, category: user, robots: unstated,
+     example: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; Claude-Agent/1.0"}
+  # Legacy tokens: absent from current Anthropic docs (deprecation undocumented).
+  - {name: anthropic-ai, vendor: anthropic, category: training, robots: unstated, example: "anthropic-ai"}
+  - {name: Claude-Web, vendor: anthropic, category: user, robots: unstated, match: 'claude-web', example: "claude-web/1.0"}
+
+  # Perplexity
+  - {name: PerplexityBot, vendor: perplexity, category: search, ip_ranges: perplexity-bot, robots: honored,
+     example: "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"}
+  - {name: Perplexity-User, vendor: perplexity, category: user, ip_ranges: perplexity-user, robots: may_ignore,
+     example: "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"}
+
+  # Google (Google-Extended is a robots.txt token only: see robots_only below)
+  - {name: Google-Agent, vendor: google, category: user, ip_ranges: google-agents, robots: may_ignore,
+     example: "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"}
+  - {name: Google-GeminiNotebook, vendor: google, category: user, ip_ranges: google-user-fetchers, robots: may_ignore,
+     example: "Mozilla/5.0 (compatible; Google-GeminiNotebook; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-gemininotebook)"}
+  - {name: Google-NotebookLM, vendor: google, category: user, ip_ranges: google-user-fetchers, robots: may_ignore,
+     example: "Google-NotebookLM"}  # legacy, supported until August 2026
+  - {name: Google-CloudVertexBot, vendor: google, category: search, ip_ranges: google-common, robots: honored,
+     example: "Mozilla/5.0 (compatible; Google-CloudVertexBot; +https://cloud.google.com/vertex-ai)"}
+  # GoogleOther: generic research crawler; Google doesn't say it trains models (low confidence).
+  - {name: GoogleOther, vendor: google, category: training, ip_ranges: google-common, robots: honored,
+     match: 'GoogleOther(?:-Image|-Video)?', example: "Mozilla/5.0 (compatible; GoogleOther)"}
+
+  # Apple (Applebot-Extended is a robots.txt token only). Applebot is dual use: search,
+  # and possibly model training.
+  - {name: Applebot, vendor: apple, category: search, ip_ranges: applebot, robots: honored,
+     match: 'Applebot(?!-Extended)', example: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)"}
+
+  # Common Crawl (an open research archive; widely used as training data)
+  - {name: CCBot, vendor: commoncrawl, category: training, ip_ranges: ccbot, robots: honored,
+     example: "CCBot/2.0 (https://commoncrawl.org/faq/)"}
+
+  # Meta: no published IP ranges
+  - {name: meta-externalagent, vendor: meta, category: training, robots: honored,
+     example: "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)"}
+  - {name: meta-webindexer, vendor: meta, category: search, robots: honored,
+     example: "meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)"}
+  - {name: meta-externalfetcher, vendor: meta, category: user, robots: may_ignore,
+     example: "meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)"}
+
+  # Amazon (Amzn-SearchBot's IP page had no machine-readable prefixes on 2026-12-01)
+  - {name: Amazonbot, vendor: amazon, category: training, ip_ranges: amazonbot, robots: honored,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1) Chrome/131.0.0.0 Safari/537.36"}
+  - {name: Amzn-SearchBot, vendor: amazon, category: search, robots: honored,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/131.0.0.0 Safari/537.36"}
+  - {name: Amzn-User, vendor: amazon, category: user, ip_ranges: amazon-user, robots: may_ignore,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-User/0.1) Chrome/131.0.0.0 Safari/537.36"}
+
+  # DuckDuckGo: real-time fetches for AI answers, not training
+  - {name: DuckAssistBot, vendor: duckduckgo, category: user, ip_ranges: duckassistbot, robots: honored,
+     example: "DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)"}
+
+  # Mistral
+  - {name: MistralAI-User, vendor: mistral, category: user, ip_ranges: mistral-user, robots: unstated,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)"}
+  - {name: MistralAI-Index, vendor: mistral, category: search, ip_ranges: mistral-index, robots: unstated,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Index/1.0; +https://docs.mistral.ai/robots)"}
+  - {name: MistralAI-Training, vendor: mistral, category: training, robots: honored,
+     example: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Training/1.0; +https://docs.mistral.ai/robots)"}
+
+  # ByteDance: no official documentation found (source: none); common in real logs.
+  - {name: Bytespider, vendor: bytedance, category: training, robots: unstated,
+     example: "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)"}
+
+# robots.txt-only tokens: they never appear in logs, but `crawl robots` reports them.
+robots_only:
+  - {token: Google-Extended, vendor: google, meaning: "use of Google-crawled content for Gemini training and grounding"}
+  - {token: Applebot-Extended, vendor: apple, meaning: "use of Applebot-crawled content for Apple foundation-model training"}
+  - {token: __usage_ai-training, vendor: microsoft, meaning: "Bing AI-training preference (effective 2027-02-01)"}
+
+# Human visits that arrive from AI products. No vendor documents its referrer host, so
+# this list is a heuristic from observed traffic; utm_source=chatgpt.com was documented by
+# OpenAI's publisher FAQ (help.openai.com/en/articles/12627856), which has since been
+# replaced (as of 2026-12-01 the live page no longer shows it).
+referrers:
+  - {host: chatgpt.com, product: ChatGPT}
+  - {host: chat.openai.com, product: ChatGPT}
+  - {host: perplexity.ai, product: Perplexity}
+  - {host: gemini.google.com, product: Gemini}
+  - {host: bard.google.com, product: Gemini}
+  - {host: claude.ai, product: Claude}
+  - {host: copilot.microsoft.com, product: Copilot}
+  - {host: chat.mistral.ai, product: Le Chat}
+  - {host: meta.ai, product: Meta AI}
+  - {host: chat.deepseek.com, product: DeepSeek}
+utm_sources:
+  - {value: chatgpt.com, product: ChatGPT}
+  - {value: perplexity, product: Perplexity}
+  - {value: perplexity.ai, product: Perplexity}
+  - {value: copilot.com, product: Copilot}
