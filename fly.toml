@@ -1,0 +1,48 @@
+# Citewise API + worker on Fly.io (Module 8). Steps: docs/DEPLOY.md.
+# Syntax checked against docs.fly.io/reference/configuration on 2026-12-02.
+# The public demo runs in mock mode and read-only: it can never spend money or be changed.
+
+app = "citewise-api"          # change to a unique name: fly apps create <name>
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  # Runs once per deploy, in a temporary machine with the app's secrets (DATABASE_URL).
+  release_command = "alembic upgrade head"
+  release_command_timeout = "5m"
+
+[env]
+  CITEWISE_MODE = "mock"
+  READONLY = "true"
+  LOG_FORMAT = "json"
+  # The dashboard reads the API server side, so CORS only matters for direct browser use.
+  CORS_ORIGINS = '["https://citewise.vercel.app"]'
+
+[processes]
+  # Seeds the demo workspace on the first boot only (about a minute), then serves.
+  app = "sh -c 'citewise demo seed --if-empty && exec uvicorn citewise.api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*'"
+  # Scheduled scans. The read-only demo has no schedules: keep it at 0 machines there
+  # (fly scale count worker=0) and scale it up when you run live scans.
+  worker = "citewise worker"
+
+[http_service]
+  processes = ["app"]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "180s"   # first boot seeds the demo before uvicorn starts
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repo root: src/citewise/core/config.py -> parents[3]
@@ -139,6 +139,16 @@ class Settings(BaseSettings):
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
     brands_dir: Path = REPO_ROOT / "data" / "brands"
     prompts_dir: Path = REPO_ROOT / "prompts"  # versioned prompt templates
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosts (Fly, Railway, Heroku) hand out postgres:// or postgresql:// URLs;
+        SQLAlchemy needs the driver named to use psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
 
     @model_validator(mode="after")
     def _overlap_below_chunk(self) -> Settings:
