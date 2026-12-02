@@ -9,6 +9,7 @@ hits are reported on their own and never inflate "how much does GPTBot crawl us"
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -47,6 +48,7 @@ class CrawlReport:
     crawled_not_cited: list[dict[str, Any]] = field(default_factory=list)
     cited_rarely_crawled: list[dict[str, Any]] = field(default_factory=list)
     cited_paths: int = 0
+    domain_only_citations: int = 0  # cited by domain only (e.g. Gemini redirects): page unknown
     referral_sessions: int = 0
     referrals_by_product: dict[str, int] = field(default_factory=dict)
     referral_landing: list[dict[str, Any]] = field(default_factory=list)
@@ -67,8 +69,9 @@ def _window(s: Session, brand_id: int, days: int | None) -> tuple[datetime, date
         return None
     hi = _utc(hi)
     lo = _utc(lo)
-    if days:
-        lo = max(lo, hi - timedelta(days=days))
+    if days:  # whole UTC days: the last N calendar days of the log, newest day included
+        start = datetime.combine(hi.date() - timedelta(days=days - 1), datetime.min.time(), UTC)
+        lo = max(lo, start)
     return lo, hi
 
 
@@ -85,6 +88,28 @@ def site_path(url: str, domain: str) -> str | None:
 
 def _norm(path: str) -> str:
     return path.rstrip("/") or "/"
+
+
+# Not content: robots/sitemaps, static assets, admin and probe URLs. They are crawled a
+# lot and never cited, which says nothing about content opportunities.
+_NOT_CONTENT = re.compile(
+    r"^/(?:robots\.txt|sitemap[^/]*\.xml|favicon\.ico|wp-[^/]*|\.well-known/.*)$"
+    r"|\.(?:js|css|map|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|xml|txt|json|pdf|zip)$",
+    re.IGNORECASE,
+)
+
+
+def is_content_path(path: str) -> bool:
+    return not _NOT_CONTENT.search(path)
+
+
+def _day(s: Session) -> Any:
+    """Calendar day in UTC on both backends. On Postgres date(timestamptz) uses the
+    session's TimeZone (a native Windows install defaults to local time), so convert first;
+    SQLite stores UTC wall clock already."""
+    if s.get_bind().dialect.name == "postgresql":
+        return func.date(func.timezone("UTC", CrawlEvent.ts))
+    return func.date(CrawlEvent.ts)
 
 
 def build_report(
@@ -125,7 +150,7 @@ def build_report(
         cats[d["category"]] += d["hits"] - d["spoofed"]
     rep.by_category = dict(cats.most_common())
 
-    day = func.date(CrawlEvent.ts)
+    day = _day(s)
     rep.by_bot_day = [
         {"day": str(d), "bot": b, "hits": n}
         for d, b, n in s.execute(
@@ -189,27 +214,39 @@ def _crawl_vs_citations(
     """Join crawled paths to the citations the answer engines gave for this brand's domain
     (Module 2). A page crawled a lot but never cited is a content opportunity; a page cited
     but rarely crawled may be served from a stale copy."""
+    # Pages actually served (status < 400): a 404 that is crawled and never cited is a
+    # broken link, already reported under errors, not a content opportunity.
     crawled: Counter[str] = Counter()
     for p, n in s.execute(
-        select(CrawlEvent.path, func.count()).where(*trusted).group_by(CrawlEvent.path)
+        select(CrawlEvent.path, func.count())
+        .where(*trusted, CrawlEvent.status < 400)
+        .group_by(CrawlEvent.path)
     ).all():
-        crawled[_norm(p)] += n
+        if is_content_path(p):
+            crawled[_norm(p)] += n
     cited: Counter[str] = Counter()
+    d = brand.domain.lower().removeprefix("www.")
     rows = s.execute(
-        select(Citation.normalized_url)
+        select(Citation.normalized_url, Citation.domain)
         .join(Answer, Answer.id == Citation.answer_id)
         .join(Run, Run.id == Answer.run_id)
         .where(Run.brand_id == brand.id)
-    ).scalars()
-    for url in rows:
+    ).yield_per(5_000)
+    for url, domain in rows:
         path = site_path(url, brand.domain)
         if path is not None:
             cited[path] += 1
+        elif (domain or "").lower().removeprefix("www.") in (d,) or (domain or "").endswith(
+            "." + d
+        ):
+            # Gemini cites through a grounding redirect (vertexaisearch.cloud.google.com/...)
+            # whose real target is only known by domain: a site citation of unknown page.
+            rep.domain_only_citations += 1
     rep.cited_paths = len(cited)
     rep.crawled_not_cited = [
         {"path": p, "crawls": n} for p, n in crawled.most_common() if p not in cited
     ][:top]
-    rarely = max(1, int(0.1 * (sum(crawled.values()) / max(1, len(crawled)))))  # <10% of avg
+    rarely = max(1, int(0.1 * (sum(crawled.values()) / max(1, len(crawled)))))  # <= 10% of avg
     rarely_crawled = sorted(
         (p for p in cited if crawled.get(p, 0) <= rarely),
         key=lambda p: (-cited[p], crawled.get(p, 0), p),
@@ -223,20 +260,24 @@ def _crawl_vs_citations(
 def _referrals(s: Session, rep: CrawlReport, where: list[Any], top: int) -> None:
     """Sessions: same IP + same AI product with no gap over 30 minutes is one visit; the
     landing page is its first hit (later page views carry an internal Referer, so they
-    were never stored as referral events anyway)."""
+    were never stored as referral events anyway).
+
+    The database sorts by (ip, product, ts) and rows are streamed, so only the previous
+    row is held: memory is O(1) in referral volume (plus the landing-page counter)."""
     sessions = 0
     by_product: Counter[str] = Counter()
     landing: Counter[str] = Counter()
-    last: dict[tuple[str, str | None], datetime] = {}
+    prev_key: tuple[str, str | None] | None = None
+    prev_t: datetime | None = None
     for ip, product, ts, path in s.execute(
         select(CrawlEvent.ip, CrawlEvent.product, CrawlEvent.ts, CrawlEvent.path)
-        .where(*where).order_by(CrawlEvent.ts)
-    ).all():  # fmt: skip
+        .where(*where).order_by(CrawlEvent.ip, CrawlEvent.product, CrawlEvent.ts)
+    ).yield_per(5_000):  # fmt: skip
         key = (ip, product)
         t = _utc(ts)
-        prev = last.get(key)
-        last[key] = t
-        if prev is not None and t - prev <= SESSION_GAP:
+        same_visit = key == prev_key and prev_t is not None and t - prev_t <= SESSION_GAP
+        prev_key, prev_t = key, t
+        if same_visit:
             continue
         sessions += 1
         by_product[product or "?"] += 1

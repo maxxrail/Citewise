@@ -22,9 +22,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 _LINE = re.compile(r"^\s*([A-Za-z-]+)\s*:\s*(.*?)\s*$")
+MAX_BYTES = 500 * 1024  # RFC 9309 2.5: parse at least 500 KiB; we parse exactly that much
+MAX_PATH = 4_096
 
 
 @dataclass
@@ -44,8 +46,10 @@ class Group:
 
 
 def _norm(path: str) -> str:
-    # Decode only %-escapes of unreserved chars (RFC 3986 2.3); keep '/', '?' etc. encoded
-    # so a rule for "/a%2Fb" doesn't start matching "/a/b".
+    # Non-ASCII is percent-encoded (UTF-8) first, so "/café" and "/caf%C3%A9" compare equal.
+    # Then only %-escapes of unreserved chars (RFC 3986 2.3) are decoded; '/', '?' etc. stay
+    # encoded so a rule for "/a%2Fb" doesn't start matching "/a/b".
+    path = re.sub(r"[^\x00-\x7f]+", lambda m: quote(m.group(0), safe=""), path)
     return re.sub(
         r"%[0-9A-Fa-f]{2}",
         lambda m: (
@@ -56,18 +60,43 @@ def _norm(path: str) -> str:
 
 
 @lru_cache(maxsize=4096)
-def _compile(pattern: str) -> re.Pattern[str]:
+def _segments(pattern: str) -> tuple[tuple[str, ...], bool]:
     anchored = pattern.endswith("$")
     body = pattern[:-1] if anchored else pattern
-    regex = "".join(".*" if ch == "*" else re.escape(ch) for ch in body)
-    return re.compile(regex + ("$" if anchored else ""), re.DOTALL)
+    return tuple(body.split("*")), anchored
+
+
+def matches(pattern: str, target: str) -> bool:
+    """RFC 9309 path match: a prefix match where '*' is any run of characters and a final
+    '$' anchors the end. Linear time: the literal pieces are found left to right with
+    str.find (leftmost placement is always safe for '*'-only globs). A regex built from
+    '.*' backtracks exponentially on patterns like "/*a*a*a*a*a*b" from an untrusted
+    robots.txt, which is how this was found in review."""
+    segs, anchored = _segments(pattern)
+    first = segs[0]
+    if not target.startswith(first):
+        return False
+    if len(segs) == 1:
+        return target == first if anchored else True
+    pos = len(first)
+    for seg in segs[1:-1]:
+        if not seg:
+            continue
+        i = target.find(seg, pos)
+        if i < 0:
+            return False
+        pos = i + len(seg)
+    last = segs[-1]
+    if anchored:
+        return target.endswith(last) and len(target) - len(last) >= pos
+    return not last or target.find(last, pos) >= 0
 
 
 def parse(text: str) -> list[Group]:
     groups: list[Group] = []
     current: Group | None = None
     last_was_agent = False
-    for raw in text.splitlines():
+    for raw in text[:MAX_BYTES].splitlines():
         line = raw.split("#", 1)[0]
         m = _LINE.match(line)
         if not m:
@@ -102,10 +131,10 @@ def is_allowed(groups: list[Group], token: str, path: str) -> tuple[bool, Rule |
     """(allowed?, the deciding rule or None). Path includes the query string if any."""
     if path.split("?", 1)[0] == "/robots.txt":
         return True, None
-    target = _norm(path or "/")
+    target = _norm((path or "/")[:MAX_PATH])
     best: Rule | None = None
     for rule in rules_for(groups, token):
-        if not rule.pattern or not _compile(rule.pattern).match(target):
+        if not rule.pattern or not matches(rule.pattern, target):
             continue
         if (
             best is None
@@ -119,9 +148,11 @@ def is_allowed(groups: list[Group], token: str, path: str) -> tuple[bool, Rule |
 def report(text: str, tokens: list[str], paths: list[str]) -> list[dict[str, object]]:
     """One row per (token, path): allowed?, and the rule that decided it."""
     groups = parse(text)
+    has_star = any("*" in g.agents for g in groups)
     rows = []
     for token in tokens:
         named = any(token.lower() in g.agents for g in groups)
+        group = token if named else "*" if has_star else "none"
         for p in paths:
             ok, rule = is_allowed(groups, token, p)
             rows.append(
@@ -132,7 +163,7 @@ def report(text: str, tokens: list[str], paths: list[str]) -> list[dict[str, obj
                     "rule": None
                     if rule is None
                     else f"{'Allow' if rule.allow else 'Disallow'}: {rule.pattern}",
-                    "group": token if named else "*",
+                    "group": group,
                 }
             )
     return rows

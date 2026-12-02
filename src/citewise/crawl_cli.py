@@ -27,7 +27,7 @@ def ingest(
 ) -> None:
     """Stream a log into crawl_events: AI bots (verified/unverified/spoofed) and AI referrals."""
     from citewise.core.db import get_sessionmaker, session_scope
-    from citewise.services.crawl.ingest import ingest_file
+    from citewise.services.crawl.ingest import IngestError, ingest_file
     from citewise.services.panel.common import BrandNotFoundError, resolve_brand
 
     if fmt not in (None, "combined", "csv"):
@@ -38,10 +38,13 @@ def ingest(
             s.expunge(b)
     except BrandNotFoundError as exc:
         _fail(str(exc))
-    r = ingest_file(
-        get_sessionmaker(), b, log, fmt=fmt, measure_memory=measure_memory,  # type: ignore[arg-type]
-        progress=lambda n: typer.echo(f"  {n:,} lines...", err=True),
-    )  # fmt: skip
+    try:
+        r = ingest_file(
+            get_sessionmaker(), b, log, fmt=fmt, measure_memory=measure_memory,  # type: ignore[arg-type]
+            progress=lambda n: typer.echo(f"  {n:,} lines...", err=True),
+        )  # fmt: skip
+    except (IngestError, ValueError, OSError) as exc:  # bad CSV header, unreadable file...
+        _fail(str(exc))
     typer.echo(
         f"{b.name}: {r.lines:,} lines in {r.seconds:.1f}s ({r.lines_per_s:,.0f} lines/s)"
         + (f", peak heap {r.peak_mb:.1f} MB" if r.peak_mb is not None else "")
@@ -52,6 +55,8 @@ def ingest(
         f"AI referrals {r.referral_hits:,}, other {r.other_hits:,}"
     )
     typer.echo(f"  verification: {r.stats['by_verification']}")
+    for w in r.stats.get("warnings", []):
+        typer.echo(f"  WARNING: {w}", err=True)
     if r.stats.get("overlaps"):
         typer.echo(
             f"  WARNING: this log's time window overlaps ingest(s) {r.stats['overlaps']}; the "
@@ -60,15 +65,25 @@ def ingest(
         )
 
 
+def _safe(v: object, limit: int = 120) -> str:
+    """Log-derived values are untrusted: escape control characters (a path containing
+    ESC [ sequences must not drive the terminal) and cap the width."""
+    text = str(v)
+    if not text.isprintable():
+        text = text.encode("unicode_escape").decode("ascii")
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def _table(rows: list[dict], cols: list[str], title: str) -> None:  # type: ignore[type-arg]
     typer.echo(f"\n{title}")
     if not rows:
         typer.echo("  (none)")
         return
-    widths = {c: max(len(c), *(len(str(r.get(c, ""))) for r in rows)) for c in cols}
+    cells = [{c: _safe(r.get(c, "")) for c in cols} for r in rows]
+    widths = {c: max(len(c), *(len(x[c]) for x in cells)) for c in cols}
     typer.echo("  " + "  ".join(c.ljust(widths[c]) for c in cols))
-    for r in rows:
-        typer.echo("  " + "  ".join(str(r.get(c, "")).ljust(widths[c]) for c in cols))
+    for x in cells:
+        typer.echo("  " + "  ".join(x[c].ljust(widths[c]) for c in cols))
 
 
 @crawl_app.command()
@@ -150,14 +165,25 @@ def robots(
             _fail("Fetching a URL needs CITEWISE_MODE=live; pass a saved robots.txt file instead.")
         import httpx
 
-        text = httpx.get(
+        resp = httpx.get(
             source, timeout=15, follow_redirects=True, headers={"User-Agent": "citewise"}
-        ).text
+        )
+        if resp.status_code >= 500:  # RFC 9309 2.3.1.4: unreachable -> assume full disallow
+            text = "User-agent: *\nDisallow: /\n"
+            typer.echo(f"{source}: HTTP {resp.status_code}, so crawlers must assume Disallow: /")
+        elif resp.status_code >= 400:  # 2.3.1.3: unavailable -> crawlers may access anything
+            text = ""
+            typer.echo(
+                f"{source}: HTTP {resp.status_code} (no robots.txt), so everything is allowed"
+            )
+        else:
+            text = resp.text[: rb.MAX_BYTES]
     else:
         p = Path(source)
         if not p.exists():
             _fail(f"{p} not found")
-        text = p.read_text(encoding="utf-8", errors="replace")
+        with p.open(encoding="utf-8-sig", errors="replace") as f:
+            text = f.read(rb.MAX_BYTES)
     cat = catalog.catalog()
     tokens = (
         [t.strip() for t in bots.split(",") if t.strip()]
@@ -165,6 +191,8 @@ def robots(
         else list(dict.fromkeys([b.robots_token for b in cat.bots] + list(cat.robots_only)))
     )
     path_list = [p.strip() for p in paths.split(",") if p.strip()]
+    if not path_list or not tokens:
+        _fail("give at least one path (--paths) and one bot (--bots)")
     rows = rb.report(text, tokens, path_list)
     width = max(len(t) for t in tokens)
     cols = [max(len(p), 5) for p in path_list]

@@ -244,6 +244,8 @@ def test_report_metrics(
     lines = (
         [line(OPENAI_IP, T0 + timedelta(minutes=i), "/guides/wide-feet", GPTBOT) for i in range(6)]
         + [line(anth, T0, "/old-page", claude, status=404), line(anth, T0, "/", claude, status=503)]
+        + [line(anth, T0, "/about", claude), line(anth, T0, "/robots.txt", claude),
+           line(anth, T0, "/static/app.js", claude)]
         + [line("9.9.9.9", T0, "/secret", GPTBOT)] * 4  # spoofed: never counted as crawl
         # One person from ChatGPT: two hits 10 min apart = one session; then 2 hours later.
         + [line("5.5.5.5", T0, "/pricing", CHROME, ref="https://chatgpt.com/"),
@@ -259,14 +261,15 @@ def test_report_metrics(
         rep = build_report(s, s.get(Brand, brand.id))  # type: ignore[arg-type]
     by = {d["bot"]: d for d in rep.by_bot}
     assert by["GPTBot"]["verified"] == 6 and by["GPTBot"]["spoofed"] == 4
-    assert rep.bot_hits == 8  # 6 GPTBot + 2 ClaudeBot; spoofed excluded
+    assert rep.bot_hits == 11  # 6 GPTBot + 5 ClaudeBot; spoofed excluded
     assert rep.top_paths[0] == {"path": "/guides/wide-feet", "hits": 6, "bots": 1}
     assert {(e["bot"], e["4xx"], e["5xx"]) for e in rep.errors} == {("ClaudeBot", 1, 1)}
     assert rep.spoofed == [{"bot": "GPTBot", "ip": "9.9.9.9", "hits": 4}]
     assert "/secret" not in {p["path"] for p in rep.top_paths}
     # Crawled vs cited: /guides/wide-feet is both; /pricing is cited (twice, www and
-    # trailing slash normalised) but never crawled; /old-page and / crawled, never cited.
-    assert {d["path"] for d in rep.crawled_not_cited} == {"/old-page", "/"}
+    # trailing slash normalised) but never crawled. Only pages actually served count as
+    # "crawled, never cited": /about yes; the 404, the 503, robots.txt and a JS asset no.
+    assert {d["path"] for d in rep.crawled_not_cited} == {"/about"}
     assert rep.cited_rarely_crawled[0] == {"path": "/pricing", "citations": 2, "crawls": 0}
     assert rep.cited_paths == 2
     assert rep.referral_sessions == 2 and rep.referrals_by_product == {"ChatGPT": 2}
@@ -325,3 +328,164 @@ def test_api_report_and_ingests(
     [ing] = client.get(f"/brands/{brand.id}/crawl/ingests").json()
     assert ing["lines"] == 1 and ing["bot_hits"] == 1
     assert client.get("/brands/999/crawl/report").status_code == 404
+
+
+# ---------------------------------------------------------------- code-review fixes
+
+
+def test_gzip_logs_and_junk_first_lines_are_detected_as_combined(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    import gzip
+
+    body = "\n\x16\x03 junk handshake\n" + line(OPENAI_IP, T0, "/x", GPTBOT)
+    gz = tmp_path / "access.log.gz"
+    with gzip.open(gz, "wt", encoding="utf-8") as f:
+        f.write(body)
+    r = ingest_file(session_factory, brand, gz)
+    assert r.bot_hits == 1 and r.skipped == 2
+
+
+def test_escaped_quotes_in_referer_and_user_agent_keep_the_bot(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    stamp = T0.strftime("%d/%b/%Y:%H:%M:%S +0000")
+    raw = [
+        f'{OPENAI_IP} - - [{stamp}] "GET /a HTTP/1.1" 200 5 "https://x/?q=\\"a\\"" "{GPTBOT}"\n',
+        f'{OPENAI_IP} - - [{stamp}] "GET /b HTTP/1.1" 200 5 "-" "say \\"hi\\" {GPTBOT}" rt=0.01\n',
+    ]
+    r = ingest_file(session_factory, brand, _write(tmp_path, "q.log", raw))
+    assert r.bot_hits == 2 and r.other_hits == 0
+
+
+def test_ip_forms_servers_log_verify_correctly() -> None:
+    assert bots.verify("GPTBot", f"::ffff:{OPENAI_IP}") == "verified"  # dual-stack servers
+    assert bots.verify("GPTBot", f"{OPENAI_IP}:443") == "verified"
+    assert bots.verify("GPTBot", "not-an-ip") == "unverified"  # never "spoofed" on garbage
+    assert bots.verify("GPTBot", "8.8.8.8") == "spoofed"
+
+
+def test_all_spoofed_vendor_warns_about_a_proxy(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    proxy = [line("10.0.0.5", T0 + timedelta(seconds=i), "/x", GPTBOT) for i in range(60)]
+    r = ingest_file(session_factory, brand, _write(tmp_path, "p.log", proxy))
+    assert r.stats["warnings"] and "proxy" in r.stats["warnings"][0]
+
+
+def test_csv_edge_cases(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    big = "/" + "a" * 200_000  # over the stdlib csv field limit
+    p = tmp_path / "cdn.csv"
+    p.write_text(
+        "﻿timestamp,ip,path,status,user_agent\n"  # BOM from an Excel export
+        f'2026-11-30T23:30:00-05:00,{OPENAI_IP},/late,200,"{GPTBOT}"\n'  # UA has commas
+        f'1795000000000000,{OPENAI_IP},/micros,200,"{GPTBOT}"\n'  # epoch microseconds
+        f'2026-11-30T10:00:00Z,{OPENAI_IP},{big},200,"{GPTBOT}"\n',
+        encoding="utf-8",
+    )
+    r = ingest_file(session_factory, brand, p, fmt="csv")
+    assert r.lines == 3 and r.bot_hits == 3
+    ts = {e.path[:7]: e.ts for e in _events(session_factory)}
+    late = ts["/late"] if ts["/late"].tzinfo else ts["/late"].replace(tzinfo=UTC)
+    assert late == datetime(2026, 12, 1, 4, 30, tzinfo=UTC)  # converted to UTC, next day
+    assert ts["/micros"].year == 2026
+
+
+def test_overlong_lines_are_skipped_not_read_whole(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    raw = ["x" * 100_000 + "\n", line(OPENAI_IP, T0, "/x", GPTBOT)]
+    r = ingest_file(session_factory, brand, _write(tmp_path, "long.log", raw))
+    assert (r.lines, r.skipped, r.bot_hits) == (2, 1, 1)
+
+
+def test_token_boundaries_and_bounded_lookup_keys() -> None:
+    assert bots.classify_ua("ChatGPTBot/1.0") is None
+    assert bots.classify_ua("my-anthropic-ai-scraper") is None
+    assert bots.classify_ua("x" * 100_000 + " GPTBot/1.4") is None  # beyond the key cap
+    assert bots.classify_ua("GPTBot/1.4 " + "x" * 100_000).name == "GPTBot"  # type: ignore[union-attr]
+
+
+def test_tracemalloc_is_stopped_when_an_ingest_fails(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    import tracemalloc
+
+    bad = tmp_path / "bad.csv"
+    bad.write_text("a,b\n1,2\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        ingest_file(session_factory, brand, bad, fmt="csv", measure_memory=True)
+    assert not tracemalloc.is_tracing()
+
+
+def test_robots_wildcards_run_in_linear_time() -> None:
+    import time
+
+    from citewise.services.crawl import robots
+
+    groups = robots.parse("User-agent: *\nDisallow: /" + "*a" * 12 + "*b")
+    t = time.perf_counter()
+    assert robots.is_allowed(groups, "GPTBot", "/" + "a" * 4_000)[0]  # no b: allowed
+    assert time.perf_counter() - t < 0.5  # the regex version took > 25 s at 60 chars
+
+
+def test_day_buckets_are_utc_on_postgres() -> None:
+    from types import SimpleNamespace
+
+    from sqlalchemy.dialects import postgresql
+
+    from citewise.services.crawl.metrics import _day
+
+    fake = SimpleNamespace(
+        get_bind=lambda: SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+    )
+    sql = str(_day(fake).compile(dialect=postgresql.dialect()))  # type: ignore[arg-type]
+    assert "timezone" in sql.lower()
+
+
+def test_days_window_is_whole_calendar_days(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    raw = [line(OPENAI_IP, datetime(2026, 11, d, 12, tzinfo=UTC), "/x", GPTBOT) for d in (1, 9, 10)]
+    ingest_file(session_factory, brand, _write(tmp_path, "w.log", raw))
+    with session_factory() as s:
+        rep = build_report(s, s.get(Brand, brand.id), days=2)  # type: ignore[arg-type]
+    assert {r["day"] for r in rep.by_bot_day} == {"2026-11-09", "2026-11-10"}
+
+
+def test_interleaved_referral_sessions_are_counted_per_visitor(
+    session_factory: sessionmaker[Session], brand: Brand, tmp_path: Path
+) -> None:
+    ref = "https://chatgpt.com/"
+    raw = [  # two people interleaved in time: one session each
+        line("5.5.5.5", T0, "/a", CHROME, ref=ref),
+        line("6.6.6.6", T0 + timedelta(minutes=1), "/b", CHROME, ref=ref),
+        line("5.5.5.5", T0 + timedelta(minutes=2), "/c", CHROME, ref=ref),
+        line("6.6.6.6", T0 + timedelta(minutes=3), "/d", CHROME, ref=ref),
+    ]
+    ingest_file(session_factory, brand, _write(tmp_path, "s.log", raw))
+    with session_factory() as s:
+        rep = build_report(s, s.get(Brand, brand.id))  # type: ignore[arg-type]
+    assert rep.referral_sessions == 2
+    assert {d["path"] for d in rep.referral_landing} == {"/a", "/b"}
+
+
+def test_cli_escapes_control_characters_and_rejects_empty_paths(
+    cli_db: str, tmp_path: Path
+) -> None:
+    assert runner.invoke(app, ["seed"]).exit_code == 0
+    evil = "/x\x1b[31mred"
+    log = _write(tmp_path, "e.log", [line(OPENAI_IP, T0, evil, GPTBOT)])
+    assert runner.invoke(app, ["crawl", "ingest", "Stridelab", str(log)]).exit_code == 0
+    out = runner.invoke(app, ["crawl", "report", "Stridelab"]).output
+    assert "\x1b" not in out and "\\x1b" in out  # shown escaped, not interpreted
+    robots_txt = tmp_path / "robots.txt"
+    robots_txt.write_text("User-agent: *\nDisallow: /\n")
+    r = runner.invoke(app, ["crawl", "robots", str(robots_txt), "--paths", ","])
+    assert r.exit_code == 1
+    bad = tmp_path / "bad.csv"
+    bad.write_text("a,b\n1,2\n")
+    r = runner.invoke(app, ["crawl", "ingest", "Stridelab", str(bad)])
+    assert r.exit_code == 1 and "missing column" in r.output

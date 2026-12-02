@@ -78,10 +78,15 @@ def load_catalog(path: Path = BOTS_FILE) -> Catalog:
         )
         for b in data["bots"]
     )
-    # One alternation, longest pattern first so "Claude-SearchBot" beats "ClaudeBot"-like
-    # prefixes; named groups map the match back to the bot.
+    # One alternation; named groups map the match back to the bot. Each token must stand
+    # alone (no letter, digit or '-' glued to either side), so "ChatGPTBot" is not GPTBot
+    # and "my-anthropic-ai-scraper" is not anthropic-ai. The leftmost match wins; at the
+    # same position the longer pattern is tried first.
     ordered = sorted(enumerate(bots), key=lambda ib: -len(ib[1].pattern))
-    regex = re.compile("|".join(f"(?P<b{i}>{b.pattern})" for i, b in ordered), re.IGNORECASE)
+    regex = re.compile(
+        "|".join(f"(?P<b{i}>(?<![\\w-])(?:{b.pattern})(?![\\w]))" for i, b in ordered),
+        re.IGNORECASE,
+    )
     referrers = {r["host"].lower(): r["product"] for r in data.get("referrers", [])}
     utm = {u["value"].lower(): u["product"] for u in data.get("utm_sources", [])}
     robots_only = tuple(r["token"] for r in data.get("robots_only", []))
@@ -93,8 +98,15 @@ def catalog() -> Catalog:
     return load_catalog()
 
 
-@lru_cache(maxsize=16_384)
+MAX_KEY = 2_048  # cached lookups key on at most this many characters (bounded cache bytes)
+
+
 def classify_ua(user_agent: str) -> Bot | None:
+    return _classify(user_agent[:MAX_KEY])
+
+
+@lru_cache(maxsize=16_384)
+def _classify(user_agent: str) -> Bot | None:
     m = catalog().regex.search(user_agent)
     if m is None or m.lastgroup is None:
         return None
@@ -114,9 +126,8 @@ class RangeSet:
     fetched: str
 
     def contains(self, ip: str) -> bool:
-        try:
-            addr = ipaddress.ip_address(ip)
-        except ValueError:
+        addr = parse_ip(ip)
+        if addr is None:
             return False
         starts, ends = self.v4 if addr.version == 4 else self.v6
         n = int(addr)
@@ -176,41 +187,70 @@ def ranges(key: str) -> RangeSet | None:
         return None
 
 
+def parse_ip(raw: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The client address as servers actually log it: bare, IPv4-mapped IPv6
+    (::ffff:1.2.3.4, from dual-stack Node/Java servers), with a port (1.2.3.4:443,
+    [2001:db8::1]:443) or with an IPv6 zone. None if it isn't an address at all."""
+    s = raw.strip()
+    if s.startswith("["):  # [v6]:port
+        s = s[1:].split("]", 1)[0]
+    elif s.count(":") == 1:  # v4:port
+        s = s.split(":", 1)[0]
+    s = s.split("%", 1)[0]
+    try:
+        addr = ipaddress.ip_address(s)
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return addr.ipv4_mapped
+    return addr
+
+
 @lru_cache(maxsize=65_536)
 def verify(bot_name: str, ip: str) -> Verification:
+    """An address we can't parse is "unverified", never "spoofed": spoofed is a claim that
+    the IP is outside the vendor's ranges, and we can't say that about garbage."""
     bot = catalog().by_name(bot_name)
     rs = ranges(bot.ranges) if bot.ranges else None
-    if rs is None:
+    if rs is None or parse_ip(ip) is None:
         return "unverified"
     return "verified" if rs.contains(ip) else "spoofed"
 
 
 def reset_caches() -> None:
-    for f in (catalog, classify_ua, ranges, verify):
+    for f in (catalog, _classify, ranges, verify, _referral):
         f.cache_clear()
 
 
 # ---------------------------------------------------------------- AI referrals
 
 
-@lru_cache(maxsize=16_384)
 def ai_referral(referrer: str, path: str) -> tuple[str, str] | None:
     """(AI product, how it was detected) for a human visit that came from an AI product:
     the Referer host, or a utm_source on the landing URL (ChatGPT adds utm_source when it
-    links out, and some AI apps send no Referer at all)."""
-    cat = catalog()
+    links out, and some AI apps send no Referer at all). The cache is keyed on the host
+    and utm value only, so millions of distinct URLs can't grow it."""
+    host = ""
     if referrer:
-        host = (
-            urlsplit(referrer if "://" in referrer else "https://" + referrer).hostname or ""
-        ).lower()
-        host = host.removeprefix("www.")
+        r = referrer[:MAX_KEY]
+        host = (urlsplit(r if "://" in r else "https://" + r).hostname or "").lower()
+        host = host.removeprefix("www.")[:255]
+    utm = ""
+    if "utm_source=" in path:
+        values = parse_qs(urlsplit(path[:MAX_KEY]).query).get("utm_source", [])
+        utm = values[0].lower()[:64] if values else ""
+    if not host and not utm:
+        return None
+    return _referral(host, utm)
+
+
+@lru_cache(maxsize=4_096)
+def _referral(host: str, utm: str) -> tuple[str, str] | None:
+    cat = catalog()
+    if host:
         for candidate in (host, ".".join(host.split(".")[-2:])):
             if candidate in cat.referrers:
                 return cat.referrers[candidate], "referrer"
-    if "utm_source=" in path:
-        q = parse_qs(urlsplit(path).query)
-        for value in q.get("utm_source", []):
-            v = value.lower()
-            if v in cat.utm_sources:
-                return cat.utm_sources[v], "utm_source"
+    if utm and utm in cat.utm_sources:
+        return cat.utm_sources[utm], "utm_source"
     return None

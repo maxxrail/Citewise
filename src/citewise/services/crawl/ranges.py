@@ -3,8 +3,11 @@
 The snapshot in `ops/bot_ip_ranges/<key>.json` is what verification uses (offline,
 deterministic, reviewable in git). `citewise crawl refresh-ranges` re-downloads them from
 the URLs below, all taken from the vendors' own documentation (checked 2026-12-01, see
-data/bots.yaml for the doc links). Each snapshot wraps the vendor's document verbatim:
-{"_citewise": {"source": url, "fetched": iso-date, "count": n}, "data": <vendor JSON>}.
+data/bots.yaml for the doc links). Each snapshot stores the CIDRs extracted from the
+vendor's document(s), sorted and de-duplicated:
+{"_citewise": {"source": [urls], "fetched": UTC date, "count": n}, "data": {"cidrs": [...]}}.
+Amazon's SearchBot list (amazonbot/searchbot-ip-addresses/) had no machine-readable
+prefixes on 2026-12-01, so it isn't a source and Amzn-SearchBot is "unverified".
 
 Formats seen: most vendors use {"prefixes": [{"ipv4Prefix"|"ipv6Prefix": cidr}]}; Amazon
 publishes HTML pages with the same structure embedded and bare IPs (no /32); Common Crawl
@@ -47,7 +50,6 @@ SOURCES: dict[str, list[str]] = {
     "mistral-user": ["https://mistral.ai/mistralai-user-ips.json"],
     "mistral-index": ["https://mistral.ai/mistralai-index-ips.json"],
     "amazonbot": ["https://developer.amazon.com/amazonbot/ip-addresses/"],
-    "amazon-searchbot": ["https://developer.amazon.com/amazonbot/searchbot-ip-addresses/"],
     "amazon-user": ["https://developer.amazon.com/amazonbot/live-ip-addresses/"],
 }
 
@@ -87,7 +89,8 @@ def snapshot(key: str, bodies: dict[str, str], directory: Path = RANGES_DIR) -> 
         },
         "data": {"cidrs": cidrs},
     }
-    (directory / f"{key}.json").write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+    with (directory / f"{key}.json").open("w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(doc, indent=1) + "\n")  # LF on every OS: no git churn
     return len(cidrs)
 
 

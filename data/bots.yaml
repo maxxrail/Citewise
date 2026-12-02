@@ -74,8 +74,9 @@ bots:
      example: "Google-NotebookLM"}  # legacy, supported until August 2026
   - {name: Google-CloudVertexBot, vendor: google, category: search, ip_ranges: google-common, robots: honored,
      example: "Mozilla/5.0 (compatible; Google-CloudVertexBot; +https://cloud.google.com/vertex-ai)"}
-  # GoogleOther: generic research crawler; Google doesn't say it trains models (low confidence).
-  - {name: GoogleOther, vendor: google, category: training, ip_ranges: google-common, robots: honored,
+  # GoogleOther: generic crawler for Google product teams' one-off R&D crawls; Google
+  # doesn't say it trains models, so it is "other", not "training".
+  - {name: GoogleOther, vendor: google, category: other, ip_ranges: google-common, robots: honored,
      match: 'GoogleOther(?:-Image|-Video)?', example: "Mozilla/5.0 (compatible; GoogleOther)"}
 
   # Apple (Applebot-Extended is a robots.txt token only). Applebot is dual use: search,

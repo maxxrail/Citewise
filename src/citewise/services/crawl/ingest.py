@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Table, delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from citewise.models.brand import Brand
@@ -77,6 +78,14 @@ class IngestResult:
         return self.lines / self.seconds if self.seconds else 0.0
 
 
+class IngestError(RuntimeError):
+    """An ingest that can't proceed (e.g. the same file is being ingested right now)."""
+
+
+PROXY_SUSPECT = 0.9  # share of a vendor's hits that are "spoofed" before we suspect a proxy
+PROXY_MIN_HITS = 50
+
+
 def ingest_file(
     factory: sessionmaker[Session],
     brand: Brand,
@@ -90,9 +99,30 @@ def ingest_file(
     (about 2x slower) to record the peak Python heap on the ingest row."""
     fmt = fmt or detect_format(path)
     sha = file_sha256(path)
-    start = time.perf_counter()
     if measure_memory:
         tracemalloc.start()
+    try:
+        return _ingest(factory, brand, path, fmt, sha, measure_memory, progress)
+    except IntegrityError as exc:  # the unique (brand, file) index: a concurrent ingest won
+        raise IngestError(
+            f"{path.name} is being ingested for {brand.name} by another process; "
+            "wait for it to finish (re-running afterwards replaces it)"
+        ) from exc
+    finally:
+        if measure_memory and tracemalloc.is_tracing():
+            tracemalloc.stop()  # also on failure: a worker must not keep tracing
+
+
+def _ingest(
+    factory: sessionmaker[Session],
+    brand: Brand,
+    path: Path,
+    fmt: Format,
+    sha: str,
+    measure_memory: bool,
+    progress: Callable[[int], None] | None,
+) -> IngestResult:
+    start = time.perf_counter()
     with factory() as s:
         old = s.scalar(
             select(CrawlIngest).where(
@@ -115,6 +145,7 @@ def ingest_file(
         by_bot: Counter[str] = Counter()
         by_verification: Counter[str] = Counter()
         by_product: Counter[str] = Counter()
+        spoof_by_vendor: dict[str, list[int]] = {}  # vendor -> [spoofed, checkable hits]
         batch: list[dict[str, Any]] = []
         with open_log(path) as stream:
             for hit in iter_hits(stream, fmt):
@@ -132,6 +163,10 @@ def ingest_file(
                     bot_hits += 1
                     by_bot[bot.name] += 1
                     by_verification[verification] += 1
+                    if bot.ranges:
+                        sv = spoof_by_vendor.setdefault(bot.vendor, [0, 0])
+                        sv[0] += verification == "spoofed"
+                        sv[1] += 1
                     batch.append(
                         {
                             "ingest_id": ingest_id, "brand_id": brand.id, "ts": hit.ts,
@@ -163,15 +198,19 @@ def ingest_file(
         if batch:
             s.execute(EVENTS.insert(), batch)
         seconds = time.perf_counter() - start
-        peak = None
-        if measure_memory:
-            peak = tracemalloc.get_traced_memory()[1] / 1e6
-            tracemalloc.stop()
-        stats = {
+        peak = tracemalloc.get_traced_memory()[1] / 1e6 if measure_memory else None
+        stats: dict[str, Any] = {
             "by_bot": dict(by_bot.most_common()),
             "by_verification": dict(by_verification),
             "by_product": dict(by_product.most_common()),
             "bots_catalog_checked": bots.catalog().checked,
+            "warnings": [
+                f"{v}: {sp} of {n} hits come from outside its published IP ranges. If the "
+                "server sits behind a CDN or proxy, the log may hold the proxy's address "
+                "instead of the client's (log X-Forwarded-For / CF-Connecting-IP)."
+                for v, (sp, n) in sorted(spoof_by_vendor.items())
+                if n >= PROXY_MIN_HITS and sp / n > PROXY_SUSPECT
+            ],
         }
         # Metrics sum every ingest of the brand, so two files covering the same hours (a
         # server log and a CDN export of the same traffic) would double-count. Flag it.
