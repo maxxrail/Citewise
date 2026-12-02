@@ -350,3 +350,45 @@ Format: **Decision** — why — alternative rejected.
     - Bots without published ranges (Meta, Bytespider, legacy Anthropic tokens) are always `unverified` and counted as crawl. A spoofer can pick one of those tokens.
     - tracemalloc doesn't see C-level driver memory.
     - The demo DB's mock citations name only Stridelab's home page, so crawled-vs-cited is exercised by tests rather than by the demo data.
+
+## Module 8: dashboard and ship (2026-12-02)
+
+- **The demo data is produced by the pipeline, not written as chart data.** `citewise demo seed` runs the real mock pipeline end to end. Two parts are synthetic:
+  - The four weekly runs are back-dated one week apart.
+  - Each week scans a different stratified panel sample (seed = week), so the trend shows real sample-to-sample variation rather than a drawn curve.
+
+  The command refuses to run in live mode. *Rejected:* a hand-written fixture SQL dump (it would drift from the code, and the demo would stop proving the pipeline works).
+- **Every page is a Server Component that reads the API server side, and every write is a Server Action.** The browser never talks to the API, so the API needs no auth or CORS for the dashboard, and `API_URL` can be a private address. *Rejected:* client-side fetching with a public API (that means CORS, a token in the browser, and loading spinners on every chart).
+- **Cache Components is off.** Next 16's scaffold enables `cacheComponents`. Every page here is per-request data (`no-store` fetches), so there is nothing to prerender, and Cache Components would require a `<Suspense>` boundary around every uncached read, including the layout's brand list. Route-level `loading.tsx` gives the loading state instead.
+- **Auth is deliberately small: one workspace and an HMAC-signed cookie.** With no `DASHBOARD_PASSWORD`, login is "Enter the demo". With one set, the login form checks it in constant time, and `SESSION_SECRET` is required in production. `proxy.ts` (Next 16's renamed middleware) is an optimistic redirect only. The real protection for the public demo is that the API is read-only (`READONLY=true`: every non-GET request gets a 403). *Rejected:* a user table and magic links (the spec says "keep it small"; multi-user is on the roadmap).
+- **Charts follow the dataviz reference palette unchanged, so its validation carries over.**
+  - Engines take categorical slots 1–4 in a fixed order on every page (colour follows the entity, never its rank).
+  - Verified, unverified and spoofed use the reserved status colours, always with a text label.
+  - One y-axis per chart.
+  - Every chart has a "View as table" view, because some light-mode slots fall below 3:1 contrast (the relief rule).
+  - Light theme only: the spec asked for a calm white/neutral design, and a dark theme would need its own validated steps.
+  - The crawl volume chart drops partial first and last days, which would otherwise draw a fake cliff.
+- **API additions are read-only and dashboard-shaped:** `prompt-visibility`, the prompt drill-down (answers with mentions and citations), `timeline`, and `ops/evals`. Content history now carries each version's markdown so the dashboard can diff versions; LCS line diff, in the browser's server render.
+- **Deploy: Fly.io for the API and worker (one image, two process groups) and Vercel for `web/`.**
+  - Migrations run as Fly's `release_command`. The app process seeds the demo on first boot only (`--if-empty`).
+  - The worker runs scheduled scans, which the read-only demo doesn't have, so DEPLOY.md scales it to 0 there.
+  - Hosted `postgres://` URLs are rewritten to the psycopg driver in `Settings`.
+  - The config was checked against the Fly and Vercel docs on 2026-12-02.
+  - *Rejected:* Railway (equally fine; Fly's process groups and auto-stop machines map cleanly onto "API that sleeps + optional worker").
+- **The README GIF is committed (about 4 MB, 800px, 8 fps)** and exempted from the 1 MB large-file hook by exact path. The WebM source isn't committed, and `scripts/record_demo.mjs` regenerates it.
+- **CI gets an e2e job:** `docker compose up --wait`, then the Playwright smoke test against the production web build. The Module 8 acceptance criterion ("`docker compose up` shows demo data on every page with no keys") is re-checked on every pull request, not once.
+- **Review follow-ups (code-reviewer subagent: 2 High, 7 Medium, 13 Low; all High and Medium fixed, most Lows).**
+  - **The demo seeds once, completely, or not at all.**
+    - A Postgres advisory lock serialises seeds.
+    - An `app_meta` "demo_seeded" marker (migration `0010`) is written last.
+    - `--if-empty` leaves a complete demo alone, rebuilds a partial one, and never touches a database holding non-demo scans.
+    - On Fly the seed runs in the release command, once per deploy, not on app boot. The first deploy creates two app machines, which would otherwise both seed.
+  - **The API is not public by accident.** Optional `API_TOKEN` bearer auth covers every route except `/health`. The dashboard sends it from its server, and the browser never sees it. Compose binds the API and database to 127.0.0.1. The API logs a warning when it is live, writable and token-less. *Why it mattered:* a live, writable API with no auth lets anyone who finds the URL start paid scans, and `DASHBOARD_PASSWORD` never protected the API.
+  - **Server Actions re-check the session.** Next 16's own docs say a page-level (proxy) check doesn't extend to actions.
+  - **The login `next` is parsed as a URL,** because browsers turn `/\evil.com` into `//evil.com`.
+  - **Share of voice means one thing everywhere:** you ÷ (you + tracked competitors), the API's definition. The Competitors page computed it over all named companies and showed 20% where the Overview showed 24%.
+  - **The typed client is generated for real.** The metrics and dashboard endpoints have Pydantic response models, and CI fails if `web/openapi.json` or the generated TypeScript drifts. Endpoints from Modules 3–7 that return plain dicts still have hand-written interfaces in `web/src/lib/types.ts`, labelled as such.
+  - **Known limits kept:**
+    - `brandsWithData()` makes one `/timeline` call per brand on each layout render (N+1, fine for a handful of brands).
+    - `normalize_url` passes non-URL strings through; the dashboard links only http(s).
+    - The demo trend is sample variation, not change over time, and the README says so.

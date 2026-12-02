@@ -8,6 +8,34 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
 - Keyword stuffing is counted on prose only. Headings and FAQ questions that mirror the brief's questions no longer trip it (a live Linear page was failed for "Linear's Free plan" in its mandated headings).
 - If redaction can't clear a guardrail (length, stuffing), finalize hands the reviewer the best earlier version that passed every guardrail, copied forward as a `restored` version, instead of a page `approve` would refuse.
 
+## module-08 - Dashboard and ship (2026-12-02)
+
+### Added
+- **Next.js 16 dashboard (`web/`):** Overview, Prompts & topics (with an answer drill-down), Competitors, Citations, FactCheck, Content (version diff, rubric, approve/reject), Crawlers, and Ops & evals.
+  - Recharts charts on the dataviz reference palette, each with a table view.
+  - Loading, empty and error states everywhere.
+  - Lighthouse accessibility 100.
+- API endpoints for the dashboard: `GET /brands/{id}/prompt-visibility`, `GET /brands/{id}/prompts/{pid}/answers`, `GET /brands/{id}/timeline`, `GET /ops/evals`. Response models for these and `/metrics`; the TypeScript client is generated with openapi-typescript.
+- `citewise demo seed [--if-empty] [--reset]`: a demo workspace built by the real pipeline in mock mode, locked, and marked complete (migration `0010`, `app_meta`).
+- **Auth:**
+  - one-workspace session cookie, with optional `DASHBOARD_PASSWORD`;
+  - optional `API_TOKEN` bearer auth on the API;
+  - `READONLY` mode, plus CORS settings.
+- **Docker and deploy:**
+  - Compose runs db, api, worker and web (`docker compose up` → <http://localhost:3000>).
+  - Web Dockerfile with a standalone Next.js server.
+  - `fly.toml` for the API and worker, `web/vercel.json`, and `docs/DEPLOY.md`.
+- CI jobs `web` (types up to date, typecheck, lint, build) and `e2e` (compose + Playwright smoke test).
+- **Docs and media:**
+  - README rewrite (GIF, screenshots, architecture, eval table, mapping to Profound, costs, limitations, roadmap);
+  - `docs/WRITEUP.md` and `docs/VIDEO_SCRIPT.md`;
+  - `scripts/record_demo.mjs` and `scripts/export_openapi.py`.
+
+### Changed
+- Hosted `postgres://` / `postgresql://` URLs are rewritten to the psycopg driver.
+- Content detail history includes each version's markdown.
+- Compose binds the API and database to 127.0.0.1, and passes all four engine keys.
+
 ## module-07 - AI crawler analytics (2026-12-01)
 
 ### Added

@@ -25,7 +25,7 @@ Each scan asks four engines the same panel through their official APIs, with web
 - **Extraction runs in two stages:** rules match the brand, its aliases and known competitors, then an LLM pass finds everything else, with rank and sentiment.
 - **The merge is where the errors live.** "On" is a running-shoe brand and also the most common English preposition. "Linear" is a company and an adjective. The merged extractor scores 100 F1 on 65 hand-checked answers, but only after a dozen such cases became rules and tests.
 
-The bigger lesson was statistical. A 50-prompt panel gives a mention rate like "54%", which is meaningless without its interval: in the demo data it is 54% with a 95% bootstrap CI of 39–68%. The weekly trend line moves inside that band. So the dashboard shows the CI next to every rate, and the Visibility Score (0–100, mention rate plus rank plus sentiment) is a summary, not a KPI to chase week to week.
+The bigger lesson was statistical. A 50-prompt panel gives a mention rate like "54%", which is meaningless without its interval: in the demo data it is 54% with a 95% bootstrap CI of 39–68%. In the demo, the weekly trend line moves inside that band, and it moves only because each week scans a different sample of the panel. So the dashboard shows the CI next to every rate, and the Visibility Score (0–100, mention rate plus rank plus sentiment) is a summary, not a KPI to chase week to week.
 
 **[LIVE SCAN]** *Mention rate by engine for Linear, 50 prompts × 4 engines: ChatGPT __%, Claude __%, Gemini __%, Perplexity __%. Top competitors by share of voice: __. Run cost: $__ (estimate $2.75).*
 

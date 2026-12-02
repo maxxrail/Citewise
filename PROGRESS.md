@@ -10,7 +10,7 @@
 | 5 | Content agent | ✅ done | 413 tests; acceptance verified on Postgres + SQLite (mock) 2026-11-24; live content run done 2026-12-01 ($0.25), 2 bugs fixed |
 | 6 | Evals, experiments and observability | ✅ done | 451 tests; acceptance verified in mock 2026-12-01 (CI gate also checked on Linux); human labels and a live experiment still to do |
 | 7 | AI crawler analytics | ✅ done | 504 tests; 500k-line ingest 10.6 s / 13 MB peak heap on Postgres 2026-12-01 |
-| 8 | Dashboard and ship | ⬜ not started | |
+| 8 | Dashboard and ship | 🟨 built, awaiting deploy | 516 tests + Playwright; compose stack verified 2026-12-02; live URL pending (Maxx follows docs/DEPLOY.md) |
 
 Statuses: ⬜ not started · 🟨 in progress · ✅ done (all acceptance criteria pass) · 🔁 reviewed
 
@@ -605,3 +605,65 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 **Maxx must do:**
 - Nothing is required.
 - Optional: run `crawl ingest` on a real access log from a site you control, and `$env:CITEWISE_MODE="live"; citewise crawl robots https://linear.app/robots.txt --paths /,/docs`.
+
+### 2026-12-02 - Module 8 (Dashboard and ship)
+**Built:**
+- **Dashboard (`web/`):** Next.js 16 (App Router) + TypeScript + Tailwind 4 + Recharts. Eight pages, each with loading, empty and error states:
+  - Overview: tiles with CI, trend over scans, engine bars.
+  - Prompts & topics: answer drill-down with brand highlighting and citations.
+  - Competitors: share-of-voice leaderboard plus emerging companies.
+  - Citations: top domains and own-domain share.
+  - FactCheck: contradicted claims with evidence and likely source.
+  - Content: opportunities, approval queue, version diff, rubric, guardrails, approve/reject.
+  - Crawlers: verified vs spoofed, crawled-vs-cited, AI referrals.
+  - Ops & evals: LLM cost by purpose, latest eval scores.
+- **Charts:** follow the dataviz skill's validated reference palette (fixed engine colours, status colours for verification, a table view on every chart).
+- **API (read-only, dashboard-shaped):** `prompt-visibility`, the prompt drill-down, `timeline`, `ops/evals`. Pydantic response models; the TypeScript types are generated with openapi-typescript and checked for drift in CI.
+- **Auth:** one workspace, an HMAC session cookie, "Enter the demo" or `DASHBOARD_PASSWORD`. Server Actions re-verify the session, the API takes an optional `API_TOKEN`, and `READONLY=true` locks the public demo.
+- **`citewise demo seed`:** 2 brands × 4 weekly scans through the real mock pipeline, plus KB/FactCheck, content drafts, crawler logs and stored evals. About 40 s. Locked, marked complete, rebuilds partial seeds, `--reset`.
+- **Docker:** compose runs db + api (migrate + seed) + worker + web; the web image is a standalone Next.js server.
+- **Deploy:** `fly.toml` (API and worker process groups, release-command migrate + seed, auto-stop) and `web/vercel.json`. `docs/DEPLOY.md` has exact steps, checked against the Fly and Vercel docs 2026-12-02.
+- **CI:** new `web` job (generated types up to date, typecheck, lint, build) and `e2e` job (`docker compose up --wait` + Playwright smoke test).
+- **Hiring docs:**
+  - README: badges, demo GIF, screenshots, Mermaid architecture, eval table, mapping to Profound, cost per scan, limitations, roadmap.
+  - `docs/WRITEUP.md`: about 1,330 words, with slots for your live-scan numbers.
+  - `docs/VIDEO_SCRIPT.md`: the 2-minute script.
+
+**Acceptance:**
+- ✅ `docker compose up` → dashboard on :3000 shows demo data on every page with no keys. Verified on a fresh isolated compose project: all containers healthy via `up --wait`, every page renders for both demo brands, and Linear (no scans) gets empty states.
+- ✅ **Lighthouse accessibility 100** on the Overview (production build), best practices 100, performance 85–88.
+- ✅ The Playwright smoke test (demo login → overview → prompt drill-down → approve a draft) passes against the production compose build, and runs in CI.
+- ⏳ `docs/DEPLOY.md` followed once: **Maxx** deploys and records the live URL below.
+- ✅ The README eval table is filled from `citewise eval run` (`evals/reports/eval_run.md`), plus the live FactCheck numbers.
+
+**Findings along the way:**
+- **Next 16 changes:** middleware is now `proxy.ts`, and the scaffold enables Cache Components, which needs `<Suspense>` around every uncached read. It is turned off: every page is per-request data.
+- **Smoke-test state:** the first run asserted on a "Approved." message that the page's own re-render correctly removes. The test now asserts the resulting state.
+- **Dev route announcer:** Next's dev-only route announcer has `role="alert"`, so the error-state check looks inside `<main>` only.
+- **The crawl chart's last-day cliff** came from a partial day, so edge days are dropped from the chart (the table keeps them).
+
+**Code review:** fixed 2 High and 7 Medium findings, plus most Lows (details in DECISIONS, under "Review follow-ups").
+- **High:** two Fly machines could seed at once; the API had no auth for live deployments.
+- **Medium:**
+  - an open redirect in login;
+  - Server Actions trusted the proxy;
+  - two different share-of-voice numbers;
+  - reviewed drafts hidden when the queue was empty;
+  - demo seed not atomic;
+  - `.env*` could be baked into the web image;
+  - hand-kept types.
+
+**Known gaps:**
+- No live deploy yet.
+- The `[LIVE SCAN]` paragraph in WRITEUP is empty.
+- Judge calibration still uses mock labels.
+- Endpoints from Modules 3–7 that return dicts have hand-written TS interfaces.
+- Light theme only.
+- The demo trend is sample variation, not time.
+
+**Maxx must do:**
+1. **Deploy** following `docs/DEPLOY.md` (Fly + Vercel, about 30 min), then put the live URL here: `Live demo: <url>`.
+2. **Run one live scan** of Linear (the commands are at the end of `docs/WRITEUP.md`, about $3 with the cap) and fill in the `[LIVE SCAN]` paragraph.
+3. **Record the 2-minute video** from `docs/VIDEO_SCRIPT.md` and link it in README and here.
+4. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
+5. Add `API_TOKEN` (and the Module 6 logging variables) to `.env.example`; my permissions don't allow editing it.
