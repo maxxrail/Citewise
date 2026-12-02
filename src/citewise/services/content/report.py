@@ -86,6 +86,7 @@ def item_detail(session: Session, item: ContentItem) -> dict[str, Any]:
                 "criteria": {c: s["score"] for c, s in v.scores.get("criteria", {}).items()},
                 "guardrails_ok": v.scores.get("guardrails_ok"),
                 "feedback": v.feedback,
+                "markdown": v.markdown,  # the dashboard diffs consecutive versions
             }
             for v in versions
         ],
