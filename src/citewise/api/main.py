@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from citewise import __version__
-from citewise.api import brands, content, factcheck, metrics, ops, panel, runs
+from citewise.api import brands, content, crawl, factcheck, metrics, ops, panel, runs
 from citewise.core.db import get_db, ping
 
 app = FastAPI(title="Citewise", version=__version__)
@@ -18,6 +18,7 @@ app.include_router(metrics.router)
 app.include_router(factcheck.router)
 app.include_router(content.router)
 app.include_router(ops.router)
+app.include_router(crawl.router)
 
 
 @app.get("/health")
