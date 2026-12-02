@@ -37,3 +37,16 @@ def test_invalid_mode_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CITEWISE_MODE", "prod")
     with pytest.raises(ValueError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_hosted_postgres_urls_get_the_psycopg_driver() -> None:
+    from citewise.core.config import Settings
+
+    assert (
+        Settings(database_url="postgres://u:p@h:5432/d").database_url
+        == "postgresql+psycopg://u:p@h:5432/d"
+    )
+    assert (
+        Settings(database_url="postgresql://u:p@h/d").database_url == "postgresql+psycopg://u:p@h/d"
+    )
+    assert Settings(database_url="sqlite://").database_url == "sqlite://"

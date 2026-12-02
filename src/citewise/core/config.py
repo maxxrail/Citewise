@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repo root: src/citewise/core/config.py -> parents[3]
@@ -130,10 +130,29 @@ class Settings(BaseSettings):
     otel_enabled: bool = False
     otel_service_name: str = "citewise"
 
+    # Dashboard (Module 8). CORS for the Next.js app; READONLY makes every non-GET API
+    # request return 403, which is how the public demo can't be changed or cost money.
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    readonly: bool = False
+    # When set, every API route except /health requires "Authorization: Bearer <token>".
+    # The dashboard sends it from its server; required for any deployment that can spend
+    # money (live mode with READONLY off), see docs/DEPLOY.md.
+    api_token: SecretStr | None = None
+
     # Where mock fixtures live. Tests and CI use the repo copy.
     fixtures_dir: Path = REPO_ROOT / "tests" / "fixtures"
     brands_dir: Path = REPO_ROOT / "data" / "brands"
     prompts_dir: Path = REPO_ROOT / "prompts"  # versioned prompt templates
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosts (Fly, Railway, Heroku) hand out postgres:// or postgresql:// URLs;
+        SQLAlchemy needs the driver named to use psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
 
     @model_validator(mode="after")
     def _overlap_below_chunk(self) -> Settings:

@@ -35,3 +35,6 @@ web/out/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# demo recording source (the GIF is committed)
+docs/media/*.webm

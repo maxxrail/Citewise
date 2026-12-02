@@ -1,3 +1,5 @@
+# Everything, locally, in mock mode: `docker compose up` -> http://localhost:3000
+# First start seeds a demo workspace (about a minute); later starts reuse the volume.
 services:
   db:
     image: postgres:16
@@ -5,8 +7,10 @@ services:
       POSTGRES_USER: citewise
       POSTGRES_PASSWORD: citewise
       POSTGRES_DB: citewise
+    # Bound to localhost: the database and API are not for the LAN (the API can spend
+    # money in live mode). Only the dashboard needs a browser.
     ports:
-      - "${CITEWISE_DB_PORT:-5432}:5432"  # override if 5432 is taken
+      - "127.0.0.1:${CITEWISE_DB_PORT:-5432}:5432"  # override if 5432 is taken
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -17,17 +21,62 @@ services:
 
   api:
     build: .
+    image: citewise-api:local  # the worker reuses this image instead of building it twice
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &api_env
       CITEWISE_MODE: ${CITEWISE_MODE:-mock}
       DATABASE_URL: postgresql+psycopg://citewise:citewise@db:5432/citewise
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    # Apply migrations, then serve. Seed with: docker compose exec api citewise seed
-    command: ["sh", "-c", "alembic upgrade head && uvicorn citewise.api.main:app --host 0.0.0.0 --port 8000"]
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PERPLEXITY_API_KEY: ${PERPLEXITY_API_KEY:-}
+      API_TOKEN: ${CITEWISE_API_TOKEN:-}
+      READONLY: ${CITEWISE_READONLY:-false}
+      CORS_ORIGINS: '["http://localhost:${CITEWISE_WEB_PORT:-3000}"]'
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    # Migrate, seed the demo workspace if the DB is empty (mock mode only), then serve.
+    # --if-empty seeds once (a partial seed is rebuilt; real scans are never touched).
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head &&
+        if [ "$${CITEWISE_MODE:-mock}" = "mock" ]; then citewise demo seed --if-empty; fi &&
+        exec uvicorn citewise.api.main:app --host 0.0.0.0 --port 8000
     ports:
-      - "${CITEWISE_API_PORT:-8000}:8000"
+      - "127.0.0.1:${CITEWISE_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s  # the first start seeds the demo (~1 min)
+
+  worker:
+    image: citewise-api:local
+    depends_on:
+      api:
+        condition: service_healthy  # the api container runs the migrations
+    environment: *api_env
+    command: ["citewise", "worker"]
+    healthcheck:
+      disable: true
+
+  web:
+    build: ./web
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8000
+      API_TOKEN: ${CITEWISE_API_TOKEN:-}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      INSECURE_COOKIES: "true"  # plain http on localhost; production runs behind https
+    ports:
+      - "${CITEWISE_WEB_PORT:-3000}:3000"
 
 volumes:
   pgdata:

@@ -1,0 +1,2781 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Citewise",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/brands": {
+   "get": {
+    "tags": [
+     "brands"
+    ],
+    "summary": "List Brands",
+    "operationId": "list_brands_brands_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/BrandRead"
+         },
+         "type": "array",
+         "title": "Response List Brands Brands Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "brands"
+    ],
+    "summary": "Create Brand",
+    "operationId": "create_brand_brands_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BrandCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/prompts": {
+   "get": {
+    "tags": [
+     "panel"
+    ],
+    "summary": "List Prompts",
+    "operationId": "list_prompts_brands__brand_id__prompts_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "topic_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Topic Id"
+      }
+     },
+     {
+      "name": "intent",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "informational",
+          "commercial",
+          "comparison",
+          "navigational",
+          "transactional"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Intent"
+      }
+     },
+     {
+      "name": "in_panel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "In Panel"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PromptRead"
+         },
+         "title": "Response List Prompts Brands  Brand Id  Prompts Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/topics": {
+   "get": {
+    "tags": [
+     "panel"
+    ],
+    "summary": "List Topics",
+    "operationId": "list_topics_brands__brand_id__topics_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TopicRead"
+         },
+         "title": "Response List Topics Brands  Brand Id  Topics Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/runs": {
+   "post": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Start Run",
+    "description": "Plan a run (budget-checked) and execute it in the background. Poll GET /runs/{id}.",
+    "operationId": "start_run_brands__brand_id__runs_post",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "List Runs",
+    "operationId": "list_runs_brands__brand_id__runs_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunRead"
+         },
+         "title": "Response List Runs Brands  Brand Id  Runs Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Get Run",
+    "operationId": "get_run_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunRead"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/metrics": {
+   "get": {
+    "tags": [
+     "metrics"
+    ],
+    "summary": "Get Metrics",
+    "description": "Mention rate (with 95% bootstrap CI), share of voice, rank, recommendation rate,\nsentiment and Visibility Score, optionally sliced, plus citation share.",
+    "operationId": "get_metrics_brands__brand_id__metrics_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Default: the latest extracted run.",
+       "title": "Run Id"
+      },
+      "description": "Default: the latest extracted run."
+     },
+     {
+      "name": "engine",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Engine"
+      }
+     },
+     {
+      "name": "topic",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Topic id.",
+       "title": "Topic"
+      },
+      "description": "Topic id."
+     },
+     {
+      "name": "intent",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Intent"
+      }
+     },
+     {
+      "name": "by",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "engine",
+        "topic",
+        "intent",
+        "run",
+        "all"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "By"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetricsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/competitors": {
+   "get": {
+    "tags": [
+     "metrics"
+    ],
+    "summary": "Get Competitors",
+    "description": "Tracked competitors plus emerging ones (companies engines name that the brand\ndoesn't track yet), most-mentioned first.",
+    "operationId": "get_competitors_brands__brand_id__competitors_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Default: the latest extracted run.",
+       "title": "Run Id"
+      },
+      "description": "Default: the latest extracted run."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Get Competitors Brands  Brand Id  Competitors Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/factcheck": {
+   "get": {
+    "tags": [
+     "factcheck"
+    ],
+    "summary": "Get Factcheck",
+    "description": "Verdict counts (overall and per engine), the domains behind wrong claims, and the\nclaims themselves: text, KB evidence quote, engine, and likely source URL.",
+    "operationId": "get_factcheck_brands__brand_id__factcheck_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Default: the latest fact-checked run.",
+       "title": "Run Id"
+      },
+      "description": "Default: the latest fact-checked run."
+     },
+     {
+      "name": "verdict",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "contradicted",
+        "supported",
+        "not_in_kb",
+        "all"
+       ],
+       "type": "string",
+       "default": "contradicted",
+       "title": "Verdict"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Factcheck Brands  Brand Id  Factcheck Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/content/opportunities": {
+   "get": {
+    "tags": [
+     "content"
+    ],
+    "summary": "List Opportunities",
+    "description": "Stored opportunities, best first (refresh with `citewise content opportunities`).",
+    "operationId": "list_opportunities_brands__brand_id__content_opportunities_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "gap",
+          "citation",
+          "fact_fix"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response List Opportunities Brands  Brand Id  Content Opportunities Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/content": {
+   "get": {
+    "tags": [
+     "content"
+    ],
+    "summary": "List Content",
+    "description": "Content items, newest first; `?status=awaiting_approval` is the review queue.",
+    "operationId": "list_content_content_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "opportunity",
+          "brief",
+          "outline",
+          "draft",
+          "critique",
+          "revise",
+          "final",
+          "awaiting_approval",
+          "approved",
+          "rejected"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "brand_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response List Content Content Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/content/{item_id}": {
+   "get": {
+    "tags": [
+     "content"
+    ],
+    "summary": "Get Content",
+    "description": "The current version (Markdown, JSON-LD, why-note, checks, scores), every earlier\nversion's scores and feedback, and the review history.",
+    "operationId": "get_content_content__item_id__get",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Content Content  Item Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/content/{item_id}/approve": {
+   "post": {
+    "tags": [
+     "content"
+    ],
+    "summary": "Approve Content",
+    "operationId": "approve_content_content__item_id__approve_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Approve Content Content  Item Id  Approve Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/content/{item_id}/reject": {
+   "post": {
+    "tags": [
+     "content"
+    ],
+    "summary": "Reject Content",
+    "description": "Record the rejection and revise in the background using the comment; the item comes\nback to awaiting_approval with a new version. Poll GET /content/{id}.",
+    "operationId": "reject_content_content__item_id__reject_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Reject Content Content  Item Id  Reject Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/content/{item_id}/resume": {
+   "post": {
+    "tags": [
+     "content"
+    ],
+    "summary": "Resume Content",
+    "description": "Continue an item from its last good state (after `error` was set, e.g. the spend\ncap or an invalid model output). Poll GET /content/{id}.",
+    "operationId": "resume_content_content__item_id__resume_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Resume Content Content  Item Id  Resume Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ops/llm-usage": {
+   "get": {
+    "tags": [
+     "ops"
+    ],
+    "summary": "Llm Usage",
+    "description": "Cost, tokens, failures and p50/p95 latency of Citewise's own LLM calls.",
+    "operationId": "llm_usage_ops_llm_usage_get",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 90,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     },
+     {
+      "name": "group_by",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "purpose",
+         "model",
+         "day",
+         "provider",
+         "kind"
+        ],
+        "type": "string"
+       },
+       "default": [
+        "purpose",
+        "model",
+        "day"
+       ],
+       "title": "Group By"
+      }
+     },
+     {
+      "name": "purpose",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Prefix filter, e.g. 'content.'",
+       "title": "Purpose"
+      },
+      "description": "Prefix filter, e.g. 'content.'"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Llm Usage Ops Llm Usage Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/crawl/report": {
+   "get": {
+    "tags": [
+     "crawl"
+    ],
+    "summary": "Crawl Report",
+    "operationId": "crawl_report_brands__brand_id__crawl_report_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "maximum": 365,
+         "minimum": 1
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Last N days of the log.",
+       "title": "Days"
+      },
+      "description": "Last N days of the log."
+     },
+     {
+      "name": "top",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 10,
+       "title": "Top"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Crawl Report Brands  Brand Id  Crawl Report Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/crawl/ingests": {
+   "get": {
+    "tags": [
+     "crawl"
+    ],
+    "summary": "Crawl Ingests",
+    "operationId": "crawl_ingests_brands__brand_id__crawl_ingests_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Crawl Ingests Brands  Brand Id  Crawl Ingests Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/prompt-visibility": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Prompt Visibility",
+    "description": "Per prompt in the run: which engines mention the brand, and at what rank.",
+    "operationId": "prompt_visibility_brands__brand_id__prompt_visibility_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Default: the latest extracted run.",
+       "title": "Run Id"
+      },
+      "description": "Default: the latest extracted run."
+     },
+     {
+      "name": "topic",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Only prompts in this topic.",
+       "title": "Topic"
+      },
+      "description": "Only prompts in this topic."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptVisibilityOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/prompts/{prompt_id}/answers": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Prompt Answers",
+    "description": "The drill-down: each engine's answer to one prompt, with the brand and competitor\nmentions (for highlighting) and the cited sources.",
+    "operationId": "prompt_answers_brands__brand_id__prompts__prompt_id__answers_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     },
+     {
+      "name": "prompt_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Prompt Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Default: the latest extracted run.",
+       "title": "Run Id"
+      },
+      "description": "Default: the latest extracted run."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptAnswersOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/brands/{brand_id}/timeline": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Timeline",
+    "description": "Runs with their dates, oldest first (labels for the trend chart).",
+    "operationId": "timeline_brands__brand_id__timeline_get",
+    "parameters": [
+     {
+      "name": "brand_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Brand Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunRow"
+         },
+         "title": "Response Timeline Brands  Brand Id  Timeline Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ops/evals": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Latest Evals",
+    "description": "Newest stored score per eval suite, with the CI baseline for comparison.",
+    "operationId": "latest_evals_ops_evals_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvalsOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AnswerCitation": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "domain",
+     "title",
+     "position"
+    ],
+    "title": "AnswerCitation"
+   },
+   "AnswerMention": {
+    "properties": {
+     "entity": {
+      "type": "string",
+      "title": "Entity"
+     },
+     "canonical": {
+      "type": "string",
+      "title": "Canonical"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "is_brand": {
+      "type": "boolean",
+      "title": "Is Brand"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     },
+     "sentiment": {
+      "type": "string",
+      "title": "Sentiment"
+     },
+     "recommended": {
+      "type": "boolean",
+      "title": "Recommended"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entity",
+     "canonical",
+     "type",
+     "is_brand",
+     "rank",
+     "sentiment",
+     "recommended"
+    ],
+    "title": "AnswerMention"
+   },
+   "AnswerOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "engine": {
+      "type": "string",
+      "title": "Engine"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "extracted": {
+      "type": "boolean",
+      "title": "Extracted"
+     },
+     "mentions": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerMention"
+      },
+      "type": "array",
+      "title": "Mentions"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerCitation"
+      },
+      "type": "array",
+      "title": "Citations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "engine",
+     "model",
+     "ok",
+     "text",
+     "extracted",
+     "mentions",
+     "citations"
+    ],
+    "title": "AnswerOut"
+   },
+   "BrandCreate": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "domain": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Domain"
+     },
+     "category": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Category"
+     },
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Aliases"
+     },
+     "competitors": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Competitors"
+     },
+     "personas": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 6,
+      "title": "Personas"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "domain",
+     "category"
+    ],
+    "title": "BrandCreate"
+   },
+   "BrandInfo": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Aliases"
+     },
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "aliases",
+     "domain"
+    ],
+    "title": "BrandInfo"
+   },
+   "BrandRead": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Aliases"
+     },
+     "competitors": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Competitors"
+     },
+     "personas": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Personas",
+      "default": []
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "domain",
+     "category",
+     "aliases",
+     "competitors",
+     "created_at"
+    ],
+    "title": "BrandRead",
+    "description": "Output model. Deliberately no input validators: rows written under older, looser\nrules must still be listable rather than 500ing GET /brands."
+   },
+   "CitationsOut": {
+    "properties": {
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "own_domain_share": {
+      "type": "number",
+      "title": "Own Domain Share"
+     },
+     "top_with_brand": {
+      "items": {
+       "$ref": "#/components/schemas/DomainShareOut"
+      },
+      "type": "array",
+      "title": "Top With Brand"
+     },
+     "top_without_brand": {
+      "items": {
+       "$ref": "#/components/schemas/DomainShareOut"
+      },
+      "type": "array",
+      "title": "Top Without Brand"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "own_domain_share",
+     "top_with_brand",
+     "top_without_brand"
+    ],
+    "title": "CitationsOut"
+   },
+   "DomainShareOut": {
+    "properties": {
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     },
+     "citations": {
+      "type": "integer",
+      "title": "Citations"
+     },
+     "share": {
+      "type": "number",
+      "title": "Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "domain",
+     "citations",
+     "share"
+    ],
+    "title": "DomainShareOut"
+   },
+   "EngineCell": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "mentioned": {
+      "type": "boolean",
+      "title": "Mentioned"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     },
+     "answer_id": {
+      "type": "integer",
+      "title": "Answer Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "mentioned",
+     "rank",
+     "answer_id"
+    ],
+    "title": "EngineCell"
+   },
+   "EvalSuiteOut": {
+    "properties": {
+     "suite": {
+      "type": "string",
+      "title": "Suite"
+     },
+     "main_metric": {
+      "type": "string",
+      "title": "Main Metric"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "n_cases": {
+      "type": "integer",
+      "title": "N Cases"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Metrics"
+     },
+     "baseline": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Baseline"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suite",
+     "main_metric",
+     "score",
+     "mode",
+     "n_cases",
+     "cost_usd",
+     "created_at",
+     "metrics",
+     "baseline"
+    ],
+    "title": "EvalSuiteOut"
+   },
+   "EvalsOut": {
+    "properties": {
+     "suites": {
+      "items": {
+       "$ref": "#/components/schemas/EvalSuiteOut"
+      },
+      "type": "array",
+      "title": "Suites"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suites"
+    ],
+    "title": "EvalsOut"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "MetricsOut": {
+    "properties": {
+     "brand_id": {
+      "type": "integer",
+      "title": "Brand Id"
+     },
+     "by": {
+      "type": "string",
+      "title": "By"
+     },
+     "filters": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Filters"
+     },
+     "slices": {
+      "items": {
+       "$ref": "#/components/schemas/SliceOut"
+      },
+      "type": "array",
+      "title": "Slices"
+     },
+     "citations": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CitationsOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "brand_id",
+     "by",
+     "filters",
+     "slices",
+     "citations"
+    ],
+    "title": "MetricsOut"
+   },
+   "PromptAnswersOut": {
+    "properties": {
+     "run_id": {
+      "type": "integer",
+      "title": "Run Id"
+     },
+     "prompt": {
+      "$ref": "#/components/schemas/PromptInfo"
+     },
+     "brand": {
+      "$ref": "#/components/schemas/BrandInfo"
+     },
+     "answers": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerOut"
+      },
+      "type": "array",
+      "title": "Answers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "prompt",
+     "brand",
+     "answers"
+    ],
+    "title": "PromptAnswersOut"
+   },
+   "PromptInfo": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "topic_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topic Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "intent",
+     "topic_id"
+    ],
+    "title": "PromptInfo"
+   },
+   "PromptRead": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "brand_id": {
+      "type": "integer",
+      "title": "Brand Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "template_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template Version"
+     },
+     "persona": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Persona"
+     },
+     "funnel_stage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Funnel Stage"
+     },
+     "requested_intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested Intent"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "intent_source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent Source"
+     },
+     "topic_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topic Id"
+     },
+     "centrality": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Centrality"
+     },
+     "in_panel": {
+      "type": "boolean",
+      "title": "In Panel"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "brand_id",
+     "text",
+     "source",
+     "template_version",
+     "persona",
+     "funnel_stage",
+     "requested_intent",
+     "intent",
+     "intent_source",
+     "topic_id",
+     "centrality",
+     "in_panel"
+    ],
+    "title": "PromptRead",
+    "description": "No embedding: 1536 floats per row would dwarf everything else in the response."
+   },
+   "PromptRow": {
+    "properties": {
+     "prompt_id": {
+      "type": "integer",
+      "title": "Prompt Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "topic_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topic Id"
+     },
+     "engines": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/EngineCell"
+      },
+      "type": "object",
+      "title": "Engines"
+     },
+     "mentioned_in": {
+      "type": "integer",
+      "title": "Mentioned In"
+     }
+    },
+    "type": "object",
+    "required": [
+     "prompt_id",
+     "text",
+     "intent",
+     "topic_id",
+     "engines",
+     "mentioned_in"
+    ],
+    "title": "PromptRow"
+   },
+   "PromptVisibilityOut": {
+    "properties": {
+     "run_id": {
+      "type": "integer",
+      "title": "Run Id"
+     },
+     "topics": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Topics"
+     },
+     "prompts": {
+      "items": {
+       "$ref": "#/components/schemas/PromptRow"
+      },
+      "type": "array",
+      "title": "Prompts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "topics",
+     "prompts"
+    ],
+    "title": "PromptVisibilityOut"
+   },
+   "ReviewIn": {
+    "properties": {
+     "comment": {
+      "type": "string",
+      "maxLength": 4000,
+      "title": "Comment",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "ReviewIn"
+   },
+   "RunCreate": {
+    "properties": {
+     "engines": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Engines"
+     },
+     "size": {
+      "type": "integer",
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Size",
+      "default": 50
+     },
+     "max_cost": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Cost",
+      "description": "USD; default MAX_COST_USD_PER_RUN"
+     },
+     "system_prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "System Prompt",
+      "description": "Optional persona/locale, e.g. \"The user is in Toronto, Canada.\""
+     },
+     "use_cache": {
+      "type": "boolean",
+      "title": "Use Cache",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "RunCreate"
+   },
+   "RunRead": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "brand_id": {
+      "type": "integer",
+      "title": "Brand Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "engines": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Engines"
+     },
+     "models": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Models"
+     },
+     "system_prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "System Prompt"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "failed": {
+      "type": "integer",
+      "title": "Failed"
+     },
+     "progress": {
+      "type": "number",
+      "title": "Progress"
+     },
+     "max_cost_usd": {
+      "type": "number",
+      "title": "Max Cost Usd"
+     },
+     "estimated_cost_usd": {
+      "type": "number",
+      "title": "Estimated Cost Usd"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "brand_id",
+     "status",
+     "mode",
+     "engines",
+     "models",
+     "system_prompt",
+     "total",
+     "done",
+     "failed",
+     "progress",
+     "max_cost_usd",
+     "estimated_cost_usd",
+     "cost_usd",
+     "error",
+     "created_at",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "RunRead"
+   },
+   "RunRow": {
+    "properties": {
+     "run_id": {
+      "type": "integer",
+      "title": "Run Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "engines": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Engines"
+     },
+     "answers": {
+      "type": "integer",
+      "title": "Answers"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "created_at",
+     "status",
+     "engines",
+     "answers",
+     "cost_usd",
+     "mode"
+    ],
+    "title": "RunRow"
+   },
+   "SliceOut": {
+    "properties": {
+     "slice": {
+      "type": "string",
+      "title": "Slice"
+     },
+     "answers": {
+      "type": "integer",
+      "title": "Answers"
+     },
+     "mentioned": {
+      "type": "integer",
+      "title": "Mentioned"
+     },
+     "mention_rate": {
+      "type": "number",
+      "title": "Mention Rate"
+     },
+     "mention_rate_ci": {
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Mention Rate Ci"
+     },
+     "share_of_voice": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Of Voice"
+     },
+     "share_of_voice_ci": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Of Voice Ci"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "top3_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top3 Rate"
+     },
+     "recommendation_rate": {
+      "type": "number",
+      "title": "Recommendation Rate"
+     },
+     "net_sentiment": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Net Sentiment"
+     },
+     "avg_sentiment": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Sentiment"
+     },
+     "position_score": {
+      "type": "number",
+      "title": "Position Score"
+     },
+     "visibility_score": {
+      "type": "number",
+      "title": "Visibility Score"
+     },
+     "small_sample": {
+      "type": "boolean",
+      "title": "Small Sample"
+     },
+     "coverage": {
+      "type": "number",
+      "title": "Coverage"
+     },
+     "llm_ok_share": {
+      "type": "number",
+      "title": "Llm Ok Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "slice",
+     "answers",
+     "mentioned",
+     "mention_rate",
+     "mention_rate_ci",
+     "share_of_voice",
+     "share_of_voice_ci",
+     "avg_rank",
+     "top3_rate",
+     "recommendation_rate",
+     "net_sentiment",
+     "avg_sentiment",
+     "position_score",
+     "visibility_score",
+     "small_sample",
+     "coverage",
+     "llm_ok_share"
+    ],
+    "title": "SliceOut"
+   },
+   "TopicRead": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "brand_id": {
+      "type": "integer",
+      "title": "Brand Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "size": {
+      "type": "integer",
+      "title": "Size"
+     },
+     "algorithm": {
+      "type": "string",
+      "title": "Algorithm"
+     },
+     "label_source": {
+      "type": "string",
+      "title": "Label Source"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "brand_id",
+     "label",
+     "description",
+     "size",
+     "algorithm",
+     "label_source",
+     "created_at"
+    ],
+    "title": "TopicRead"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}
