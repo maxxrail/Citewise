@@ -32,8 +32,14 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest -q
-      # Enabled in Module 6: blocks merges when eval scores regress
-      # - run: uv run citewise eval run --suite all --mode mock --fail-under evals/baselines/baseline.json
+      # Eval gate (Module 6): every suite in mock mode; fails if any gated metric drops more
+      # than 2 points below the committed baseline. --no-store: CI has no migrated app DB.
+      - run: uv run citewise eval run --suite all --mode mock --fail-under evals/baselines/baseline.json --no-store --out eval-report/eval_run.md --label-queue eval-report/label_queue.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: eval-report/
 
   docker:
     runs-on: ubuntu-latest

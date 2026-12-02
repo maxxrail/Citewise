@@ -14,6 +14,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from citewise.core.logging import run_id_var
+from citewise.core.tracing import span
 from citewise.models.llm_call import LLMCall
 from citewise.providers.base import (
     ChatProvider,
@@ -26,6 +28,9 @@ from citewise.providers.base import (
 from citewise.providers.pricing import estimate_cost, require_price
 
 log = logging.getLogger(__name__)
+# One structured line per call (shown with LOG_FORMAT=json): the same fields as the
+# llm_calls row, plus trace_id/run_id from the logging context, so logs join to rows.
+llm_log = logging.getLogger("citewise.llm")
 
 
 class CallRecorder:
@@ -65,6 +70,24 @@ class CallRecorder:
             ok=ok,
             error=error[:2000] if error else None,
         )
+        if run_id is None:
+            row.run_id = run_id_var.get()
+        llm_log.info(
+            "llm_call",
+            extra={
+                "purpose": purpose,
+                "kind": kind,
+                "provider": provider,
+                "model": model,
+                "tokens_in": usage.tokens_in,
+                "tokens_out": usage.tokens_out,
+                "cost_usd": round(row.cost_usd, 6),
+                "latency_ms": latency_ms,
+                "ok": ok,
+                "error": row.error,
+                "call_run_id": row.run_id,
+            },
+        )
         try:
             with self.session_factory() as session:
                 session.add(row)
@@ -102,9 +125,10 @@ class TrackedChatProvider:
             require_price(model)  # before the call: nothing billed, nothing to record
         start = time.perf_counter()
         try:
-            result = self.backend.complete(
-                messages, model=model, purpose=purpose, json_schema=json_schema, tools=tools
-            )
+            with span("llm.chat", purpose=purpose, model=model, provider=self.backend.name):
+                result = self.backend.complete(
+                    messages, model=model, purpose=purpose, json_schema=json_schema, tools=tools
+                )
         except Exception as exc:
             self.recorder.record(
                 purpose=purpose,

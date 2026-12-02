@@ -144,6 +144,10 @@ class MockChatProvider:
             parsed = mock_content.simulate(purpose, messages)
             text = json.dumps(parsed)
             citations = []
+        elif json_schema is not None and purpose == mock_content.PAIRWISE:
+            parsed = mock_content.simulate_pairwise(messages)
+            text = json.dumps(parsed)
+            citations = []
         elif json_schema is not None and purpose in mock_factcheck.PURPOSES:
             parsed = mock_factcheck.simulate(purpose, messages)
             text = json.dumps(parsed)

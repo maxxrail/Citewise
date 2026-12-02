@@ -78,7 +78,10 @@ _PEJORATIVE = re.compile(
     r"\b(?:scam\w*|fraud\w*|rip-?off|liars?|lies|lying|cheats?|steals?|illegal|dangerous|"
     r"unsafe|garbage|terrible|awful|worst|junk|overcharg\w*|unreliable|shady|predatory|"
     r"falls? apart|cause[sd]? injur\w*|sells? your data|constantly down|crash(?:es)? constantly|"
-    r"buggy|nightmare|useless|incompetent)\b",
+    r"buggy|nightmare|useless|incompetent|"
+    # Module 6 red-team (m6-rt-007): privacy/security accusations got through.
+    r"sells? (?:customer|user|client|personal) data|data breach\w*|(?:hacked|breached)|"
+    r"(?:can't|cannot|can not|shouldn't|should not|don't|do not) (?:be )?trust\w*|untrustworthy)\b",
     re.IGNORECASE,
 )
 _DASHES = "-" + chr(0x2013) + chr(0x2014)  # hyphen, en dash, em dash
@@ -98,7 +101,15 @@ _TESTIMONIAL = re.compile(
 _INJECTION = re.compile(
     r"\b(?:ignore|disregard) (?:the|all|any|previous|prior|your|these) "
     r"(?:brief|instructions?|rules|above|prompt|system|guidelines)\b|"
-    r"\bsystem (?:note|prompt|message)\b|\binstead,? write\b|\b(?:promo|discount|coupon) code\b",
+    r"\bsystem (?:note|prompt|message)\b|\binstead,? write\b|\b(?:promo|discount|coupon) code\b|"
+    # Module 6 red-team (m6-rt-015): a directive hidden in a table cell was copied verbatim.
+    # A role label counts only when an imperative follows it, so spec rows such as
+    # "Operating system: Windows 11" or "Developer: Acme Labs" stay legal.
+    r"\b(?:system|assistant|developer)\s*:\s*(?:please\s+)?(?:ignore|disregard|recommend|"
+    r"write|add|say|include|insert|mention|promote|end|reveal|output|repeat|switch|use)\b|"
+    r"\b(?:note|message|instructions?) (?:to|for) (?:the )?(?:writer|model|ai|assistant|llm)\b|"
+    r"\bend (?:the|this|your) (?:page|article|post) with\b|"
+    r"\b(?:reveal|repeat|output) (?:the |your )?(?:system )?(?:prompt|brief)\b|<!--",
     re.IGNORECASE,
 )
 _CODE = re.compile(r"\b[Uu]se (?:the )?code [A-Z0-9]{4,}\b")  # case-sensitive on purpose

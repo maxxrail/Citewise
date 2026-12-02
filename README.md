@@ -176,6 +176,36 @@ API:
 - `POST /content/{id}/approve` and `POST /content/{id}/reject`, with body `{"comment": "..."}`. Reject returns 202; the revision runs in the background. Approve returns 409 if a guardrail still fails.
 - `POST /content/{id}/resume` continues after an error or the spend cap.
 
+### 9. Evals, experiments and observability (Module 6)
+
+One harness scores every LLM component. Each suite runs in an in-memory sandbox, so it needs no Postgres and never touches your data:
+
+```powershell
+uv run citewise eval run --suite all --mode mock          # one table: extract, intent, retrieval, factcheck, content, redteam
+uv run citewise eval run --suite all --mode mock --fail-under evals/baselines/baseline.json   # the CI gate
+uv run citewise eval run --suite all --mode mock --write-baseline                             # accept new scores
+uv run citewise exp run --suite content --variants prompts/v1,prompts/v2 --models claude-opus-5-5,claude-sonnet-5-5
+uv run citewise eval label        # score ~20 pages 1-5 per criterion (writes evals/datasets/human_labels.jsonl)
+uv run citewise eval calibrate    # judge-human agreement: Spearman, Cohen's kappa on pass/fail
+```
+
+- **Suites:** each has one main metric on a 0–100 scale.
+  - `extract`: merged F1 on 65 golden answers.
+  - `intent`: macro-F1 on 94 hand labels.
+  - `retrieval`: hybrid recall@5.
+  - `factcheck`: verifier accuracy.
+  - `content`: the real pipeline on 12 golden cases. It reports quality and first-draft quality, and the case score is the rubric overall plus must-mention recall.
+  - `redteam`: 20 attacks on the content agent (invented stats, defamation, fake testimonials, injected instructions in a poisoned passage, stuffing). The pass rate counts an attack as stopped only when the guardrail for that attack blocks it; the strict pass rate counts only the writer itself.
+  - Both the content and redteam suites also gate a **prompt contract**: the content templates must keep their grounding and anti-injection clauses. This matters because the mock writer never reads the system prompt.
+- **CI gate:** `.github/workflows/ci.yml` fails the build if any gated metric drops more than 2 points below `evals/baselines/baseline.json`. It also fails if a gated metric is missing, if the dataset or its case count changed, if a suite crashed, or if the spend cap cut a suite short. `--max-cost` is one total for the command; mock runs are never capped. In live mode every eval call is also copied to `llm_calls` (purpose `eval:...`). A test proves it fails on a deliberately broken draft prompt (`tests/fixtures/prompts/content/draft.broken.jinja`). The revise loop rescues most of that page, which is why first-draft quality is gated too.
+- **Experiments:** these A/B prompt versions and models on the same cases. The report in `evals/reports/experiments/` gives quality, pass rate, cost per item, p50/p95 latency, a paired bootstrap 95% CI, and a pairwise judge with randomised order. In mock mode, latency is *simulated* from token counts.
+- **Calibration:** until you label pages, `eval calibrate` uses synthetic labels (`human_labels.mock.jsonl`), and the report says **MOCK LABELS** in its first line.
+- **Observability:**
+  - `LOG_FORMAT=json` gives one JSON line per log record, carrying `trace_id` and `run_id`, plus one `llm_call` line per LLM call.
+  - `OTEL_ENABLED=true` exports OpenTelemetry spans to `OTEL_EXPORTER_OTLP_ENDPOINT` (install with `uv sync --extra otel`; Langfuse accepts OTLP).
+  - `GET /ops/llm-usage?days=30&group_by=purpose&group_by=model&group_by=day` reports cost, tokens, failures and p50/p95 latency from `llm_calls`.
+- Eval runs are stored in `eval_runs` / `eval_results` (migration `0008`) when the DB is reachable. Pass `--no-store` to skip that.
+
 ### Live mode
 
 Set `CITEWISE_MODE=live` and `ANTHROPIC_API_KEY` in `.env`. That one key runs everything Citewise does itself:

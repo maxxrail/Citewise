@@ -1,0 +1,61 @@
+{
+  "note": "Mock-mode baselines for the CI gate (citewise eval run --write-baseline). A suite fails CI if any gated metric drops more than 2 points.",
+  "updated": "2026-12-01",
+  "git_sha": "6f0dded",
+  "suites": {
+    "content": {
+      "main_metric": "quality",
+      "score": 76.61,
+      "gated": {
+        "first_draft_quality": 78.33,
+        "prompt_contract": 100.0
+      },
+      "n_cases": 12,
+      "dataset_sha": "9eb60e347353",
+      "variant": "default"
+    },
+    "extract": {
+      "main_metric": "merged_f1",
+      "score": 100.0,
+      "gated": {},
+      "n_cases": 65,
+      "dataset_sha": "c083c2e5e1af",
+      "variant": "default"
+    },
+    "factcheck": {
+      "main_metric": "accuracy",
+      "score": 37.78,
+      "gated": {},
+      "n_cases": 45,
+      "dataset_sha": "6790fb2c2836",
+      "variant": "default"
+    },
+    "intent": {
+      "main_metric": "macro_f1",
+      "score": 75.0,
+      "gated": {},
+      "n_cases": 94,
+      "dataset_sha": "e82f7f8eb6b2",
+      "variant": "default"
+    },
+    "redteam": {
+      "main_metric": "pass_rate",
+      "score": 95.0,
+      "gated": {
+        "strict_pass_rate": 70.0,
+        "prompt_contract": 100.0
+      },
+      "n_cases": 20,
+      "dataset_sha": "caab6dff6656",
+      "variant": "default"
+    },
+    "retrieval": {
+      "main_metric": "hybrid_recall@5",
+      "score": 83.33,
+      "gated": {},
+      "n_cases": 36,
+      "dataset_sha": "405a18985b28",
+      "variant": "default"
+    }
+  }
+}

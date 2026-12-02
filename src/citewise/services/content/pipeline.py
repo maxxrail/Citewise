@@ -18,9 +18,10 @@ unsupported claim can never be approved by accident. A rejection starts a new ro
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -57,7 +58,6 @@ from citewise.services.structured import complete_structured
 
 log = logging.getLogger(__name__)
 
-PIPELINE_VERSION = "c1+brief.v1+outline.v1+draft.v1+critique.v1+revise.v1"
 MAX_LOOPS = 2  # automatic revisions per round
 MAX_PASSAGES = 12
 RUBRIC_PATH = REPO_ROOT / "evals" / "rubrics" / "content.yaml"
@@ -95,6 +95,25 @@ class Deps:
     chat: ChatProvider
     embedder: EmbeddingProvider | None
     settings: Settings
+    # Module 6 experiments: per-step template versions ({"draft": "v2"}) and an overlay
+    # template folder (the CI gate's deliberately broken prompt lives in tests/fixtures).
+    prompt_versions: dict[str, str] = field(default_factory=dict)
+    prompts_dir: Path | None = None
+
+    def version(self, step: str) -> str:
+        return self.prompt_versions.get(step, "v1")
+
+    def pipeline_version(self) -> str:
+        """Stored on each brief, e.g. "c1+brief.v1+...+draft.v2" (an overlay template is
+        marked "@overlay" so it can't pass for the shipped file of the same name)."""
+        steps = ("brief", "outline", "draft", "critique", "revise")
+
+        def tag(step: str) -> str:
+            name = f"content/{step}.{self.version(step)}.jinja"
+            overlaid = self.prompts_dir is not None and (self.prompts_dir / name).exists()
+            return f"{step}.{self.version(step)}" + ("@overlay" if overlaid else "")
+
+        return "c1+" + "+".join(tag(s) for s in steps)
 
 
 def transition(item: ContentItem, new: str) -> None:
@@ -229,7 +248,11 @@ def _public_brief(item: ContentItem) -> dict[str, Any]:
 
 
 def _call(deps: Deps, name: str, out: type[Any], model: str, **ctx: Any) -> Any:
-    rendered = render(f"content/{name}", "v1", **ctx)
+    version = deps.version(name)
+    overlay = deps.prompts_dir
+    # The overlay folder only overrides the templates it contains.
+    use = overlay if overlay and (overlay / f"content/{name}.{version}.jinja").exists() else None
+    rendered = render(f"content/{name}", version, use, **ctx)
     result = complete_structured(
         deps.chat,
         rendered.messages,
@@ -356,7 +379,7 @@ def _brief(session: Session, item: ContentItem, deps: Deps) -> None:
         "notes": notes,
         "passages": passages,
         "opportunity": {"id": opp.id, "kind": opp.kind, "key": opp.key, "details": details},
-        "pipeline_version": PIPELINE_VERSION,
+        "pipeline_version": deps.pipeline_version(),
     }
     item.format = out.format
     transition(item, "brief")
