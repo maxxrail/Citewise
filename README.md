@@ -23,7 +23,8 @@ docker compose up      # then open http://localhost:3000 and click "Enter the de
 ```
 
 - **No keys, no cost.** The first start seeds a demo workspace through the real pipeline in mock mode, in about a minute: 2 brands, 4 weekly scans each across 4 engines, fact-checks, content drafts, crawler logs and eval scores.
-- **Ports in use?** Set `CITEWISE_WEB_PORT`, `CITEWISE_API_PORT` and `CITEWISE_DB_PORT`.
+- **Ports in use?** Set `CITEWISE_WEB_PORT`, `CITEWISE_API_PORT` and `CITEWISE_DB_PORT`. The API and database listen on localhost only.
+- **What the demo's numbers are.** All four weekly scans run on the day you seed, each on a different sample of the prompt panel. So the trend line shows sample-to-sample variation, not change over time. Costs on the Ops page are what the calls *would* cost live; mock calls cost nothing.
 - **Deploying:** see [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io + Vercel, read-only demo mode).
 
 | Overview | Prompt drill-down | Crawlers |
@@ -139,7 +140,7 @@ Then open <http://localhost:8000/health> (`{"status":"ok","db":"ok"}`), <http://
 
 ```bash
 docker compose up -d --build       # db, api (migrations + demo seed), worker, web on :3000
-docker compose exec api citewise demo seed   # or re-seed by hand (mock mode)
+docker compose exec api citewise demo seed --reset   # rebuild the demo brands (mock mode)
 ```
 
 ### 4. Build a prompt panel (Module 1)

@@ -433,6 +433,53 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerCitation */
+        AnswerCitation: {
+            /** Url */
+            url: string;
+            /** Domain */
+            domain: string;
+            /** Title */
+            title: string | null;
+            /** Position */
+            position: number;
+        };
+        /** AnswerMention */
+        AnswerMention: {
+            /** Entity */
+            entity: string;
+            /** Canonical */
+            canonical: string;
+            /** Type */
+            type: string;
+            /** Is Brand */
+            is_brand: boolean;
+            /** Rank */
+            rank: number | null;
+            /** Sentiment */
+            sentiment: string;
+            /** Recommended */
+            recommended: boolean;
+        };
+        /** AnswerOut */
+        AnswerOut: {
+            /** Id */
+            id: number;
+            /** Engine */
+            engine: string;
+            /** Model */
+            model: string;
+            /** Ok */
+            ok: boolean;
+            /** Text */
+            text: string;
+            /** Extracted */
+            extracted: boolean;
+            /** Mentions */
+            mentions: components["schemas"]["AnswerMention"][];
+            /** Citations */
+            citations: components["schemas"]["AnswerCitation"][];
+        };
         /** BrandCreate */
         BrandCreate: {
             /** Name */
@@ -447,6 +494,15 @@ export interface components {
             competitors?: string[];
             /** Personas */
             personas?: string[];
+        };
+        /** BrandInfo */
+        BrandInfo: {
+            /** Name */
+            name: string;
+            /** Aliases */
+            aliases: string[];
+            /** Domain */
+            domain: string;
         };
         /**
          * BrandRead
@@ -477,10 +533,106 @@ export interface components {
              */
             created_at: string;
         };
+        /** CitationsOut */
+        CitationsOut: {
+            /** Total */
+            total: number;
+            /** Own Domain Share */
+            own_domain_share: number;
+            /** Top With Brand */
+            top_with_brand: components["schemas"]["DomainShareOut"][];
+            /** Top Without Brand */
+            top_without_brand: components["schemas"]["DomainShareOut"][];
+        };
+        /** DomainShareOut */
+        DomainShareOut: {
+            /** Domain */
+            domain: string;
+            /** Citations */
+            citations: number;
+            /** Share */
+            share: number;
+        };
+        /** EngineCell */
+        EngineCell: {
+            /** Ok */
+            ok: boolean;
+            /** Mentioned */
+            mentioned: boolean;
+            /** Rank */
+            rank: number | null;
+            /** Answer Id */
+            answer_id: number;
+        };
+        /** EvalSuiteOut */
+        EvalSuiteOut: {
+            /** Suite */
+            suite: string;
+            /** Main Metric */
+            main_metric: string;
+            /** Score */
+            score: number;
+            /** Mode */
+            mode: string;
+            /** N Cases */
+            n_cases: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: unknown;
+            };
+            /** Baseline */
+            baseline: number | null;
+        };
+        /** EvalsOut */
+        EvalsOut: {
+            /** Suites */
+            suites: components["schemas"]["EvalSuiteOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** MetricsOut */
+        MetricsOut: {
+            /** Brand Id */
+            brand_id: number;
+            /** By */
+            by: string;
+            /** Filters */
+            filters: {
+                [key: string]: unknown;
+            };
+            /** Slices */
+            slices: components["schemas"]["SliceOut"][];
+            citations: components["schemas"]["CitationsOut"] | null;
+        };
+        /** PromptAnswersOut */
+        PromptAnswersOut: {
+            /** Run Id */
+            run_id: number;
+            prompt: components["schemas"]["PromptInfo"];
+            brand: components["schemas"]["BrandInfo"];
+            /** Answers */
+            answers: components["schemas"]["AnswerOut"][];
+        };
+        /** PromptInfo */
+        PromptInfo: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+            /** Intent */
+            intent: string | null;
+            /** Topic Id */
+            topic_id: number | null;
         };
         /**
          * PromptRead
@@ -513,6 +665,34 @@ export interface components {
             centrality: number | null;
             /** In Panel */
             in_panel: boolean;
+        };
+        /** PromptRow */
+        PromptRow: {
+            /** Prompt Id */
+            prompt_id: number;
+            /** Text */
+            text: string;
+            /** Intent */
+            intent: string | null;
+            /** Topic Id */
+            topic_id: number | null;
+            /** Engines */
+            engines: {
+                [key: string]: components["schemas"]["EngineCell"];
+            };
+            /** Mentioned In */
+            mentioned_in: number;
+        };
+        /** PromptVisibilityOut */
+        PromptVisibilityOut: {
+            /** Run Id */
+            run_id: number;
+            /** Topics */
+            topics: {
+                [key: string]: string;
+            };
+            /** Prompts */
+            prompts: components["schemas"]["PromptRow"][];
         };
         /** ReviewIn */
         ReviewIn: {
@@ -590,6 +770,69 @@ export interface components {
             started_at: string | null;
             /** Finished At */
             finished_at: string | null;
+        };
+        /** RunRow */
+        RunRow: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Status */
+            status: string;
+            /** Engines */
+            engines: string[];
+            /** Answers */
+            answers: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Mode */
+            mode: string;
+        };
+        /** SliceOut */
+        SliceOut: {
+            /** Slice */
+            slice: string;
+            /** Answers */
+            answers: number;
+            /** Mentioned */
+            mentioned: number;
+            /** Mention Rate */
+            mention_rate: number;
+            /** Mention Rate Ci */
+            mention_rate_ci: [
+                number,
+                number
+            ];
+            /** Share Of Voice */
+            share_of_voice: number | null;
+            /** Share Of Voice Ci */
+            share_of_voice_ci: [
+                number,
+                number
+            ] | null;
+            /** Avg Rank */
+            avg_rank: number | null;
+            /** Top3 Rate */
+            top3_rate: number | null;
+            /** Recommendation Rate */
+            recommendation_rate: number;
+            /** Net Sentiment */
+            net_sentiment: number | null;
+            /** Avg Sentiment */
+            avg_sentiment: number | null;
+            /** Position Score */
+            position_score: number;
+            /** Visibility Score */
+            visibility_score: number;
+            /** Small Sample */
+            small_sample: boolean;
+            /** Coverage */
+            coverage: number;
+            /** Llm Ok Share */
+            llm_ok_share: number;
         };
         /** TopicRead */
         TopicRead: {
@@ -880,9 +1123,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MetricsOut"];
                 };
             };
             /** @description Validation Error */
@@ -1309,9 +1550,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PromptVisibilityOut"];
                 };
             };
             /** @description Validation Error */
@@ -1346,9 +1585,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PromptAnswersOut"];
                 };
             };
             /** @description Validation Error */
@@ -1379,9 +1616,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["RunRow"][];
                 };
             };
             /** @description Validation Error */
@@ -1410,9 +1645,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["EvalsOut"];
                 };
             };
         };

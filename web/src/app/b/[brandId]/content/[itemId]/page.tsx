@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { Badge, Card, ErrorState, PageHeader, Table } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -18,9 +19,11 @@ const SHORT: Record<string, string> = { factuality: "Fact", coverage: "Cover", t
 export default async function ContentItemPage({ params, searchParams }: PageProps<"/b/[brandId]/content/[itemId]">) {
   const { brandId, itemId } = await params;
   const { from } = await searchParams;
+  if (!/^\d+$/.test(itemId)) notFound();
   const res = await api<ContentDetail>(`/content/${itemId}`);
   if (!res.ok) return <ErrorState message={res.message} />;
   const item = res.data;
+  if (String(item.brand_id) !== brandId) notFound(); // another brand's draft
   const cur = item.current;
   const versions = item.history;
   const latest = versions.at(-1);

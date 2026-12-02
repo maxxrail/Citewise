@@ -34,10 +34,11 @@ export default async function ContentPage({ params }: PageProps<"/b/[brandId]/co
     <>
       <PageHeader title="Content" sub="Pages that would close a gap or correct a wrong claim. Every draft is grounded in your knowledge base and waits for a human." />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title={`Approval queue (${queue.length})`} sub="Drafts that passed the automatic checks">
-          {queue.length === 0 ? (
+        <Card title={`Approval queue (${queue.length})`} sub="Drafts waiting for you, then everything already reviewed">
+          {queue.length === 0 && (
             <EmptyState title="Nothing to review" hint="Create a draft from an opportunity: citewise content create <id>" />
-          ) : (
+          )}
+          {queue.length + other.length > 0 && (
             <ul className="divide-y divide-border">
               {[...queue, ...other].map((i) => (
                 <li key={i.id} className="py-3">

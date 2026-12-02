@@ -1,51 +1,22 @@
-// Response shapes for the API endpoints that return plain dicts (the generated
-// api-types.ts covers the endpoints with Pydantic response models).
+import type { components } from "./api-types";
 
-export interface Slice {
-  slice: string;
-  answers: number;
-  mentioned: number;
-  mention_rate: number;
-  mention_rate_ci: [number, number];
-  share_of_voice: number;
-  share_of_voice_ci: [number, number];
-  avg_rank: number | null;
-  top3_rate: number | null;
-  recommendation_rate: number;
-  net_sentiment: number | null;
-  avg_sentiment: number | null;
-  visibility_score: number;
-  small_sample: boolean;
-}
+type S = components["schemas"];
 
-export interface DomainShare {
-  domain: string;
-  citations: number;
-  share: number;
-}
+// Generated from the API's OpenAPI schema (scripts/export_openapi.py + npm run gen:api):
+// a renamed field breaks the web typecheck instead of a page in production.
+export type Slice = S["SliceOut"];
+export type DomainShare = S["DomainShareOut"];
+export type Metrics = S["MetricsOut"];
+export type RunRow = S["RunRow"];
+export type EngineCell = S["EngineCell"];
+export type PromptRow = S["PromptRow"];
+export type PromptVisibility = S["PromptVisibilityOut"];
+export type AnswerMention = S["AnswerMention"];
+export type AnswerCitation = S["AnswerCitation"];
+export type PromptAnswers = S["PromptAnswersOut"];
+export type EvalSuite = S["EvalSuiteOut"];
 
-export interface Metrics {
-  brand_id: number;
-  by: string;
-  slices: Slice[];
-  citations: null | {
-    total: number;
-    own_domain_share: number;
-    top_with_brand: DomainShare[];
-    top_without_brand: DomainShare[];
-  };
-}
-
-export interface RunRow {
-  run_id: number;
-  created_at: string;
-  status: string;
-  engines: string[];
-  answers: number;
-  cost_usd: number;
-  mode: string;
-}
-
+// Hand-written below: endpoints from Modules 3-7 that still return plain dicts.
 export interface Competitor {
   canonical: string;
   entity_type: string;
@@ -57,60 +28,11 @@ export interface Competitor {
   emerging: boolean;
 }
 
-export interface EngineCell {
-  ok: boolean;
-  mentioned: boolean;
-  rank: number | null;
-  answer_id: number;
-}
 
-export interface PromptRow {
-  prompt_id: number;
-  text: string;
-  intent: string | null;
-  topic_id: number | null;
-  engines: Record<string, EngineCell>;
-  mentioned_in: number;
-}
 
-export interface PromptVisibility {
-  run_id: number;
-  topics: Record<string, string>;
-  prompts: PromptRow[];
-}
 
-export interface AnswerMention {
-  entity: string;
-  canonical: string;
-  type: string;
-  is_brand: boolean;
-  rank: number | null;
-  sentiment: string;
-  recommended: boolean;
-}
 
-export interface AnswerCitation {
-  url: string;
-  domain: string;
-  title: string | null;
-  position: number;
-}
 
-export interface PromptAnswers {
-  run_id: number;
-  prompt: { id: number; text: string; intent: string | null; topic_id: number | null };
-  brand: { name: string; aliases: string[]; domain: string };
-  answers: {
-    id: number;
-    engine: string;
-    model: string;
-    ok: boolean;
-    text: string;
-    extracted: boolean;
-    mentions: AnswerMention[];
-    citations: AnswerCitation[];
-  }[];
-}
 
 export interface FactcheckItem {
   id: number;
@@ -230,16 +152,4 @@ export interface Usage {
   days: number;
   total: UsageRow;
   rows: UsageRow[];
-}
-
-export interface EvalSuite {
-  suite: string;
-  main_metric: string;
-  score: number;
-  mode: string;
-  n_cases: number;
-  cost_usd: number;
-  created_at: string;
-  baseline: number | null;
-  metrics: Record<string, number | string | boolean | null>;
 }

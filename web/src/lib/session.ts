@@ -1,23 +1,27 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /** One-workspace auth, deliberately small (Module 8 spec: "keep it small").
  *
  * - DASHBOARD_PASSWORD unset: demo mode, "Enter the demo" signs you in.
  * - DASHBOARD_PASSWORD set: the login form checks it.
  * The session is an HMAC-signed cookie (SESSION_SECRET); nothing is stored server side.
- * The API itself stays read-only in the public demo (CITEWISE_READONLY), so this gate is
- * about privacy of the dashboard, not about protecting writes. */
+ * Writes are protected server side as well: every Server Action re-verifies the cookie,
+ * the API checks a bearer token (API_TOKEN) the browser never sees, and the public demo's
+ * API is read-only (READONLY=true). */
 
 export const COOKIE = "cw_session";
 export const MAX_AGE = 60 * 60 * 24 * 7; // a week
 
 function secret(): string {
   const s = process.env.SESSION_SECRET;
-  if (s && s.length >= 16) return s;
-  if (process.env.NODE_ENV === "production" && process.env.DASHBOARD_PASSWORD) {
-    throw new Error("SESSION_SECRET (16+ chars) is required when DASHBOARD_PASSWORD is set");
+  const password = process.env.DASHBOARD_PASSWORD;
+  if (password) {
+    // With a password the secret is mandatory (the demo fallback is public), and the key
+    // includes a hash of the password, so changing the password signs everyone out.
+    if (!s || s.length < 16) throw new Error("SESSION_SECRET (16+ chars) is required when DASHBOARD_PASSWORD is set");
+    return `${s}:${createHash("sha256").update(password).digest("hex")}`;
   }
-  return "citewise-demo-session-secret"; // demo mode: nothing to protect
+  return s && s.length >= 16 ? s : "citewise-demo-session-secret"; // demo mode: nothing to protect
 }
 
 export function sign(subject: string, now = Date.now()): string {

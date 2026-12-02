@@ -29,11 +29,14 @@ export default async function Competitors({ params }: PageProps<"/b/[brandId]/co
   }
   const name = brand.ok ? (brand.data.find((b) => String(b.id) === brandId)?.name ?? "You") : "You";
   const own = metrics.ok ? metrics.data.slices[0] : undefined;
-  // Share of voice = an entity's mentions / all brand mentions in the scan.
-  const total = rows.data.reduce((acc, r) => acc + r.answers_mentioning, 0) + (own?.mentioned ?? 0);
+  // Share of voice, as the API defines it: mentions / mentions of you + tracked
+  // competitors, so "you" here equals the Overview tile. Emerging companies are listed
+  // separately: they aren't part of the tracked set until you add them.
+  const tracked = rows.data.filter((r) => !r.emerging);
+  const total = tracked.reduce((acc, r) => acc + r.answers_mentioning, 0) + (own?.mentioned ?? 0);
   const board = [
     ...(own ? [{ label: `${name} (you)`, value: own.mentioned / Math.max(1, total), you: true, emerging: false }] : []),
-    ...rows.data.map((r) => ({ label: r.canonical, value: r.answers_mentioning / Math.max(1, total), you: false, emerging: r.emerging })),
+    ...tracked.map((r) => ({ label: r.canonical, value: r.answers_mentioning / Math.max(1, total), you: false, emerging: false })),
   ]
     .sort((a, b) => b.value - a.value)
     .slice(0, 12);
@@ -42,7 +45,7 @@ export default async function Competitors({ params }: PageProps<"/b/[brandId]/co
     <>
       <PageHeader title="Competitors" sub="Who the engines name instead of you, including companies you don't track yet." />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Share of voice" sub="Share of all brand mentions in the latest scan">
+        <Card title="Share of voice" sub="Mentions ÷ mentions of you and your tracked competitors, latest scan">
           {board.length === 0 ? (
             <EmptyState title="No brands mentioned" />
           ) : (

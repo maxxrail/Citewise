@@ -28,23 +28,36 @@ export function Sidebar({ brandId, brands }: { brandId: number; brands: { id: nu
         <label htmlFor="brand" className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted">
           Brand
         </label>
-        <select
-          id="brand"
-          value={brandId}
-          onChange={(e) => {
+        {/* Changes only on "Go": navigating on change would fire while a keyboard user
+            arrows through the options (WCAG 3.2.2, On Input). */}
+        <form
+          className="mt-1 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
             // Same section for the other brand; a drill-down (/prompts/123) goes to its list.
+            const id = new FormData(e.currentTarget).get("brand");
             const section = sub.split("/")[1];
-            router.push(`/b/${e.target.value}${section ? `/${section}` : ""}`);
+            router.push(`/b/${id}${section ? `/${section}` : ""}`);
           }}
-          className="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm"
         >
+          <select
+            id="brand"
+            name="brand"
+            defaultValue={brandId}
+            key={brandId}
+            className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm"
+          >
           {brands.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
               {b.runs ? "" : " (no scans)"}
             </option>
           ))}
-        </select>
+          </select>
+          <button type="submit" className="rounded-md border border-border bg-surface px-3 text-sm hover:bg-[#f1f1f1]">
+            Go
+          </button>
+        </form>
       </div>
       <ul className="flex flex-row flex-wrap gap-0.5 md:flex-col">
         {PAGES.map((p) => {

@@ -9,6 +9,17 @@ export const API_URL = process.env.API_URL ?? "http://localhost:8000";
 export type Brand = components["schemas"]["BrandRead"];
 export type Topic = components["schemas"]["TopicRead"];
 
+const TIMEOUT_MS = 10_000;
+
+/** Bearer token for the API (server-only env var; never sent to the browser). */
+function headers(extra: Record<string, string> = {}): Record<string, string> {
+  const token = process.env.API_TOKEN;
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
+
+/** Shown to users instead of the internal API address. */
+const UNREACHABLE = "The Citewise API isn't reachable right now. Try again in a moment.";
+
 export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number; message: string };
@@ -16,7 +27,11 @@ export type ApiResult<T> =
 /** GET a JSON endpoint. Never throws: pages render an empty or error state instead. */
 export async function api<T>(path: string): Promise<ApiResult<T>> {
   try {
-    const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    const res = await fetch(`${API_URL}${path}`, {
+      cache: "no-store",
+      headers: headers(),
+      signal: AbortSignal.timeout(TIMEOUT_MS), // a cold-starting API must not hang a render
+    });
     if (!res.ok) {
       let message = res.statusText;
       try {
@@ -29,7 +44,7 @@ export async function api<T>(path: string): Promise<ApiResult<T>> {
     }
     return { ok: true, data: (await res.json()) as T };
   } catch {
-    return { ok: false, status: 0, message: `Can't reach the API at ${API_URL}.` };
+    return { ok: false, status: 0, message: UNREACHABLE };
   }
 }
 
@@ -37,9 +52,10 @@ export async function apiPost<T>(path: string, body: unknown): Promise<ApiResult
   try {
     const res = await fetch(`${API_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(body),
       cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -48,7 +64,7 @@ export async function apiPost<T>(path: string, body: unknown): Promise<ApiResult
     }
     return { ok: true, data: data as T };
   } catch {
-    return { ok: false, status: 0, message: `Can't reach the API at ${API_URL}.` };
+    return { ok: false, status: 0, message: UNREACHABLE };
   }
 }
 

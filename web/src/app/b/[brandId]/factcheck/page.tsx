@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { Badge, Card, EmptyState, ErrorState, PageHeader, StatTile, Table } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ENGINE_LABEL, int } from "@/lib/format";
+import { ENGINE_LABEL, int, safeHref } from "@/lib/format";
 import type { Factcheck } from "@/lib/types";
 
 export const metadata: Metadata = { title: "FactCheck" };
@@ -81,8 +81,8 @@ export default async function FactcheckPage({ params }: PageProps<"/b/[brandId]/
                 {i.source_domain && (
                   <p className="mt-3 text-sm">
                     <span className="text-muted">Likely source: </span>
-                    {i.source_url ? (
-                      <a href={i.source_url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+                    {safeHref(i.source_url) ? (
+                      <a href={safeHref(i.source_url)} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
                         {i.source_title || i.source_domain}
                       </a>
                     ) : (

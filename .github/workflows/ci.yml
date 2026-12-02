@@ -32,6 +32,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest -q
+      # The dashboard's TypeScript types are generated from this schema: fail if it's stale.
+      - run: uv run python scripts/export_openapi.py && git diff --exit-code web/openapi.json
       # Eval gate (Module 6): every suite in mock mode; fails if any gated metric drops more
       # than 2 points below the committed baseline. --no-store: CI has no migrated app DB.
       - run: uv run citewise eval run --suite all --mode mock --fail-under evals/baselines/baseline.json --no-store --out eval-report/eval_run.md --label-queue eval-report/label_queue.jsonl
@@ -60,11 +62,13 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm run gen:api && git diff --exit-code src/lib/api-types.ts
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
 
   e2e:
+    timeout-minutes: 25
     # Module 8 acceptance on every PR: `docker compose up` seeds the demo with no keys,
     # then the Playwright smoke test logs in, opens every page, drills into a prompt and
     # approves a draft against the production web build.

@@ -16,7 +16,8 @@ test("demo login, overview, prompt drill-down, approve a content draft", async (
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Prompts & topics", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Prompts & topics" })).toBeVisible();
-  await page.locator("table").nth(1).locator("tbody tr a").first().click();
+  const promptTable = page.locator("table", { has: page.locator("caption", { hasText: "Brand mentions per prompt" }) });
+  await promptTable.locator("tbody tr a").first().click();
   await expect(page.getByText(/Each engine's answer in scan/)).toBeVisible();
   for (const engine of ["ChatGPT", "Claude", "Gemini", "Perplexity"]) {
     await expect(page.getByRole("heading", { level: 2, name: new RegExp(engine) })).toBeVisible();

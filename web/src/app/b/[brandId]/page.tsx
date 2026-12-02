@@ -45,7 +45,7 @@ export default async function Overview({ params }: PageProps<"/b/[brandId]">) {
   const engines = byEngine.ok
     ? ENGINES.map((e) => byEngine.data.slices.find((x) => x.slice === e)).filter((x) => x !== undefined)
     : [];
-  const latest = runs.at(-1);
+  const latest = [...runs].reverse().find((r) => r.status === "completed" || r.status === "partial");
   return (
     <>
       <PageHeader
@@ -63,7 +63,7 @@ export default async function Overview({ params }: PageProps<"/b/[brandId]">) {
           value={pct(s.mention_rate)}
           detail={`95% CI ${pct(s.mention_rate_ci[0])}–${pct(s.mention_rate_ci[1])}`}
         />
-        <StatTile label="Share of voice" value={pct(s.share_of_voice)} detail="Your mentions ÷ all brand mentions" />
+        <StatTile label="Share of voice" value={pct(s.share_of_voice)} detail="Your mentions ÷ mentions of you + tracked competitors" />
         <StatTile
           label="Sentiment"
           value={s.avg_sentiment == null ? "–" : (s.avg_sentiment >= 0 ? "+" : "") + num(s.avg_sentiment, 2)}

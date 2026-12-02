@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Prompts({ params, searchParams }: PageProps<"/b/[brandId]/prompts">) {
   const { brandId } = await params;
   const { topic } = await searchParams;
-  const topicId = typeof topic === "string" ? topic : undefined;
+  const topicId = typeof topic === "string" && /^\d+$/.test(topic) ? topic : undefined;
   const [byTopic, vis] = await Promise.all([
     api<Metrics>(`/brands/${brandId}/metrics?by=topic`),
     api<PromptVisibility>(`/brands/${brandId}/prompt-visibility${topicId ? `?topic=${topicId}` : ""}`),

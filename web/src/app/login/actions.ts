@@ -7,9 +7,17 @@ import { COOKIE, MAX_AGE, passwordMatches, passwordRequired, sign } from "@/lib/
 
 export type LoginState = { error?: string };
 
+/** Only same-origin paths. Parsed the way browsers parse it, so "/\evil.com" and
+ * "/\t/evil.com" (which browsers turn into //evil.com) can't redirect off-site. */
+// Not exported: every export of a "use server" file is a public action endpoint.
 function safeNext(next: FormDataEntryValue | null): string {
-  const n = typeof next === "string" ? next : "/";
-  return n.startsWith("/") && !n.startsWith("//") ? n : "/"; // no open redirects
+  if (typeof next !== "string" || !next.startsWith("/")) return "/";
+  try {
+    const u = new URL(next, "http://citewise.invalid");
+    return u.origin === "http://citewise.invalid" ? u.pathname + u.search : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export async function login(_: LoginState, form: FormData): Promise<LoginState> {

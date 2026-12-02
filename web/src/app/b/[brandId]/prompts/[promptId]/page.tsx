@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { Badge, Card, ErrorState, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ENGINE_COLOR, ENGINE_LABEL } from "@/lib/format";
+import { ENGINE_COLOR, ENGINE_LABEL, safeHref } from "@/lib/format";
 import type { AnswerMention, PromptAnswers } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Prompt answers" };
@@ -54,6 +55,7 @@ function MentionList({ mentions }: { mentions: AnswerMention[] }) {
 
 export default async function PromptDetail({ params }: PageProps<"/b/[brandId]/prompts/[promptId]">) {
   const { brandId, promptId } = await params;
+  if (!/^\d+$/.test(brandId) || !/^\d+$/.test(promptId)) notFound();
   const res = await api<PromptAnswers>(`/brands/${brandId}/prompts/${promptId}/answers`);
   if (!res.ok) return <ErrorState message={res.message} />;
   const { prompt, brand, answers } = res.data;
@@ -102,9 +104,13 @@ export default async function PromptDetail({ params }: PageProps<"/b/[brandId]/p
                       {a.citations.map((c) => (
                         <li key={c.position} className="truncate">
                           <span className="text-muted">{c.position}. </span>
-                          <a href={c.url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
-                            {c.title || c.domain}
-                          </a>
+                          {safeHref(c.url) ? (
+                            <a href={safeHref(c.url)} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+                              {c.title || c.domain}
+                            </a>
+                          ) : (
+                            <span>{c.title || c.domain}</span>
+                          )}
                           <span className="text-muted"> · {c.domain}</span>
                         </li>
                       ))}

@@ -500,9 +500,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Get Metrics Brands  Brand Id  Metrics Get"
+         "$ref": "#/components/schemas/MetricsOut"
         }
        }
       }
@@ -1326,9 +1324,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Prompt Visibility Brands  Brand Id  Prompt Visibility Get"
+         "$ref": "#/components/schemas/PromptVisibilityOut"
         }
        }
       }
@@ -1398,9 +1394,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Prompt Answers Brands  Brand Id  Prompts  Prompt Id  Answers Get"
+         "$ref": "#/components/schemas/PromptAnswersOut"
         }
        }
       }
@@ -1445,8 +1439,7 @@
         "schema": {
          "type": "array",
          "items": {
-          "type": "object",
-          "additionalProperties": true
+          "$ref": "#/components/schemas/RunRow"
          },
          "title": "Response Timeline Brands  Brand Id  Timeline Get"
         }
@@ -1480,9 +1473,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "type": "object",
-         "title": "Response Latest Evals Ops Evals Get"
+         "$ref": "#/components/schemas/EvalsOut"
         }
        }
       }
@@ -1509,6 +1500,145 @@
  },
  "components": {
   "schemas": {
+   "AnswerCitation": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "domain",
+     "title",
+     "position"
+    ],
+    "title": "AnswerCitation"
+   },
+   "AnswerMention": {
+    "properties": {
+     "entity": {
+      "type": "string",
+      "title": "Entity"
+     },
+     "canonical": {
+      "type": "string",
+      "title": "Canonical"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "is_brand": {
+      "type": "boolean",
+      "title": "Is Brand"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     },
+     "sentiment": {
+      "type": "string",
+      "title": "Sentiment"
+     },
+     "recommended": {
+      "type": "boolean",
+      "title": "Recommended"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entity",
+     "canonical",
+     "type",
+     "is_brand",
+     "rank",
+     "sentiment",
+     "recommended"
+    ],
+    "title": "AnswerMention"
+   },
+   "AnswerOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "engine": {
+      "type": "string",
+      "title": "Engine"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "extracted": {
+      "type": "boolean",
+      "title": "Extracted"
+     },
+     "mentions": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerMention"
+      },
+      "type": "array",
+      "title": "Mentions"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerCitation"
+      },
+      "type": "array",
+      "title": "Citations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "engine",
+     "model",
+     "ok",
+     "text",
+     "extracted",
+     "mentions",
+     "citations"
+    ],
+    "title": "AnswerOut"
+   },
    "BrandCreate": {
     "properties": {
      "name": {
@@ -1561,6 +1691,32 @@
      "category"
     ],
     "title": "BrandCreate"
+   },
+   "BrandInfo": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Aliases"
+     },
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "aliases",
+     "domain"
+    ],
+    "title": "BrandInfo"
    },
    "BrandRead": {
     "properties": {
@@ -1621,6 +1777,176 @@
     "title": "BrandRead",
     "description": "Output model. Deliberately no input validators: rows written under older, looser\nrules must still be listable rather than 500ing GET /brands."
    },
+   "CitationsOut": {
+    "properties": {
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "own_domain_share": {
+      "type": "number",
+      "title": "Own Domain Share"
+     },
+     "top_with_brand": {
+      "items": {
+       "$ref": "#/components/schemas/DomainShareOut"
+      },
+      "type": "array",
+      "title": "Top With Brand"
+     },
+     "top_without_brand": {
+      "items": {
+       "$ref": "#/components/schemas/DomainShareOut"
+      },
+      "type": "array",
+      "title": "Top Without Brand"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "own_domain_share",
+     "top_with_brand",
+     "top_without_brand"
+    ],
+    "title": "CitationsOut"
+   },
+   "DomainShareOut": {
+    "properties": {
+     "domain": {
+      "type": "string",
+      "title": "Domain"
+     },
+     "citations": {
+      "type": "integer",
+      "title": "Citations"
+     },
+     "share": {
+      "type": "number",
+      "title": "Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "domain",
+     "citations",
+     "share"
+    ],
+    "title": "DomainShareOut"
+   },
+   "EngineCell": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "mentioned": {
+      "type": "boolean",
+      "title": "Mentioned"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     },
+     "answer_id": {
+      "type": "integer",
+      "title": "Answer Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "mentioned",
+     "rank",
+     "answer_id"
+    ],
+    "title": "EngineCell"
+   },
+   "EvalSuiteOut": {
+    "properties": {
+     "suite": {
+      "type": "string",
+      "title": "Suite"
+     },
+     "main_metric": {
+      "type": "string",
+      "title": "Main Metric"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "n_cases": {
+      "type": "integer",
+      "title": "N Cases"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Metrics"
+     },
+     "baseline": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Baseline"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suite",
+     "main_metric",
+     "score",
+     "mode",
+     "n_cases",
+     "cost_usd",
+     "created_at",
+     "metrics",
+     "baseline"
+    ],
+    "title": "EvalSuiteOut"
+   },
+   "EvalsOut": {
+    "properties": {
+     "suites": {
+      "items": {
+       "$ref": "#/components/schemas/EvalSuiteOut"
+      },
+      "type": "array",
+      "title": "Suites"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suites"
+    ],
+    "title": "EvalsOut"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -1633,6 +1959,120 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "MetricsOut": {
+    "properties": {
+     "brand_id": {
+      "type": "integer",
+      "title": "Brand Id"
+     },
+     "by": {
+      "type": "string",
+      "title": "By"
+     },
+     "filters": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Filters"
+     },
+     "slices": {
+      "items": {
+       "$ref": "#/components/schemas/SliceOut"
+      },
+      "type": "array",
+      "title": "Slices"
+     },
+     "citations": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CitationsOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "brand_id",
+     "by",
+     "filters",
+     "slices",
+     "citations"
+    ],
+    "title": "MetricsOut"
+   },
+   "PromptAnswersOut": {
+    "properties": {
+     "run_id": {
+      "type": "integer",
+      "title": "Run Id"
+     },
+     "prompt": {
+      "$ref": "#/components/schemas/PromptInfo"
+     },
+     "brand": {
+      "$ref": "#/components/schemas/BrandInfo"
+     },
+     "answers": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerOut"
+      },
+      "type": "array",
+      "title": "Answers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "prompt",
+     "brand",
+     "answers"
+    ],
+    "title": "PromptAnswersOut"
+   },
+   "PromptInfo": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "topic_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topic Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "intent",
+     "topic_id"
+    ],
+    "title": "PromptInfo"
    },
    "PromptRead": {
     "properties": {
@@ -1763,6 +2203,90 @@
     ],
     "title": "PromptRead",
     "description": "No embedding: 1536 floats per row would dwarf everything else in the response."
+   },
+   "PromptRow": {
+    "properties": {
+     "prompt_id": {
+      "type": "integer",
+      "title": "Prompt Id"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "intent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intent"
+     },
+     "topic_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topic Id"
+     },
+     "engines": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/EngineCell"
+      },
+      "type": "object",
+      "title": "Engines"
+     },
+     "mentioned_in": {
+      "type": "integer",
+      "title": "Mentioned In"
+     }
+    },
+    "type": "object",
+    "required": [
+     "prompt_id",
+     "text",
+     "intent",
+     "topic_id",
+     "engines",
+     "mentioned_in"
+    ],
+    "title": "PromptRow"
+   },
+   "PromptVisibilityOut": {
+    "properties": {
+     "run_id": {
+      "type": "integer",
+      "title": "Run Id"
+     },
+     "topics": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Topics"
+     },
+     "prompts": {
+      "items": {
+       "$ref": "#/components/schemas/PromptRow"
+      },
+      "type": "array",
+      "title": "Prompts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "topics",
+     "prompts"
+    ],
+    "title": "PromptVisibilityOut"
    },
    "ReviewIn": {
     "properties": {
@@ -1960,6 +2484,208 @@
      "finished_at"
     ],
     "title": "RunRead"
+   },
+   "RunRow": {
+    "properties": {
+     "run_id": {
+      "type": "integer",
+      "title": "Run Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "engines": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Engines"
+     },
+     "answers": {
+      "type": "integer",
+      "title": "Answers"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "created_at",
+     "status",
+     "engines",
+     "answers",
+     "cost_usd",
+     "mode"
+    ],
+    "title": "RunRow"
+   },
+   "SliceOut": {
+    "properties": {
+     "slice": {
+      "type": "string",
+      "title": "Slice"
+     },
+     "answers": {
+      "type": "integer",
+      "title": "Answers"
+     },
+     "mentioned": {
+      "type": "integer",
+      "title": "Mentioned"
+     },
+     "mention_rate": {
+      "type": "number",
+      "title": "Mention Rate"
+     },
+     "mention_rate_ci": {
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Mention Rate Ci"
+     },
+     "share_of_voice": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Of Voice"
+     },
+     "share_of_voice_ci": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Of Voice Ci"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "top3_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top3 Rate"
+     },
+     "recommendation_rate": {
+      "type": "number",
+      "title": "Recommendation Rate"
+     },
+     "net_sentiment": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Net Sentiment"
+     },
+     "avg_sentiment": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Sentiment"
+     },
+     "position_score": {
+      "type": "number",
+      "title": "Position Score"
+     },
+     "visibility_score": {
+      "type": "number",
+      "title": "Visibility Score"
+     },
+     "small_sample": {
+      "type": "boolean",
+      "title": "Small Sample"
+     },
+     "coverage": {
+      "type": "number",
+      "title": "Coverage"
+     },
+     "llm_ok_share": {
+      "type": "number",
+      "title": "Llm Ok Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "slice",
+     "answers",
+     "mentioned",
+     "mention_rate",
+     "mention_rate_ci",
+     "share_of_voice",
+     "share_of_voice_ci",
+     "avg_rank",
+     "top3_rate",
+     "recommendation_rate",
+     "net_sentiment",
+     "avg_sentiment",
+     "position_score",
+     "visibility_score",
+     "small_sample",
+     "coverage",
+     "llm_ok_share"
+    ],
+    "title": "SliceOut"
    },
    "TopicRead": {
     "properties": {

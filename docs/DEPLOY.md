@@ -41,22 +41,29 @@ fly mpg list
 # 3. Attach it: this sets the DATABASE_URL secret on the app.
 fly mpg attach <CLUSTER_ID> -a citewise-api-<yourname>
 
-# 4. Deploy. The release command runs the migrations; the first app boot seeds the demo.
+# 4. A token for the API: the dashboard sends it, nobody else has it.
+#    Keep the value: Vercel needs it in step 2.
+$token = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+fly secrets set API_TOKEN=$token -a citewise-api-<yourname>
+
+# 5. Deploy. The release command migrates and seeds the demo (once, about a minute).
 fly deploy
 
-# 5. The worker isn't needed for the read-only demo (it runs scheduled scans): stop it.
+# 6. The worker isn't needed for the read-only demo (it runs scheduled scans): stop it.
 fly scale count worker=0 -a citewise-api-<yourname>
 
-# 6. Check it.
-curl https://citewise-api-<yourname>.fly.dev/health          # {"status":"ok","db":"ok"}
-curl https://citewise-api-<yourname>.fly.dev/brands
+# 7. Check it.
+curl https://citewise-api-<yourname>.fly.dev/health                                  # {"status":"ok","db":"ok"}
+curl https://citewise-api-<yourname>.fly.dev/brands                                  # 401 without the token
+curl -H "Authorization: Bearer $token" https://citewise-api-<yourname>.fly.dev/brands  # the brands
 ```
 
 Notes:
 - `DATABASE_URL` may come as `postgres://...`. Citewise rewrites any `postgres://` or `postgresql://` URL to the psycopg driver itself (`core/config.py`), so nothing to edit.
-- If the first boot's health check times out while seeding, check `fly logs`. The grace period is 180 s.
-  - If the seed was interrupted, the database holds a partial workspace, which `--if-empty` will skip.
-  - Reset it: `fly mpg connect <CLUSTER_ID>`, then `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`, then `fly deploy`.
+- The seed runs in the release command, once per deploy, under a Postgres advisory lock. It writes a "seeded" marker last.
+  - A seed that died halfway is rebuilt on the next `fly deploy`.
+  - A complete one is left alone.
+  - To rebuild the demo on purpose: `fly ssh console -C "citewise demo seed --reset"`.
 
 ## 2. Dashboard on Vercel (10 min)
 
@@ -72,6 +79,7 @@ Set the environment variables (production):
 
 ```powershell
 vercel env add API_URL --environment production --value "https://citewise-api-<yourname>.fly.dev" --no-sensitive --yes
+vercel env add API_TOKEN --environment production --sensitive        # paste the token from step 1.4
 # Optional: protect the dashboard with a password (otherwise "Enter the demo" signs anyone in).
 vercel env add DASHBOARD_PASSWORD --environment production --sensitive
 vercel env add SESSION_SECRET --environment production --sensitive   # 32+ random chars
@@ -98,6 +106,7 @@ Then put the dashboard's URL into `fly.toml` → `CORS_ORIGINS` and run `fly dep
 
 The demo deployment stays mock. To run real scans against your own brand:
 - Use a **separate** Fly app with `CITEWISE_MODE=live` and `READONLY=false`.
+- **Always set `API_TOKEN` there.** A writable live API without it lets anyone who finds the URL start paid scans; the API logs a warning at startup if you forget.
 - Set the keys with `fly secrets set ANTHROPIC_API_KEY=...`.
 - Use `fly scale count worker=1` for scheduled scans.
 - Keep `MAX_COST_USD_PER_RUN` low (it is the per-command spend cap).

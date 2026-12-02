@@ -8,7 +8,7 @@ import { COOKIE, verify } from "@/lib/session";
 export function proxy(request: NextRequest) {
   if (verify(request.cookies.get(COOKIE)?.value)) return NextResponse.next();
   const url = new URL("/login", request.url);
-  url.searchParams.set("next", request.nextUrl.pathname);
+  url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(url);
 }
 

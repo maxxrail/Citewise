@@ -9,8 +9,10 @@ primary_region = "iad"
   dockerfile = "Dockerfile"
 
 [deploy]
-  # Runs once per deploy, in a temporary machine with the app's secrets (DATABASE_URL).
-  release_command = "alembic upgrade head"
+  # Runs ONCE per deploy, in a temporary machine with the app's secrets (DATABASE_URL):
+  # migrate, then seed the demo if needed. Seeding here, not on app boot, means two app
+  # machines starting together can never both seed (the seed also takes a Postgres lock).
+  release_command = "sh -c 'alembic upgrade head && citewise demo seed --if-empty'"
   release_command_timeout = "5m"
 
 [env]
@@ -18,11 +20,12 @@ primary_region = "iad"
   READONLY = "true"
   LOG_FORMAT = "json"
   # The dashboard reads the API server side, so CORS only matters for direct browser use.
+  # Replace with your Vercel URL (docs/DEPLOY.md step 2).
   CORS_ORIGINS = '["https://citewise.vercel.app"]'
+  # API_TOKEN is a secret (fly secrets set API_TOKEN=...), never put it here.
 
 [processes]
-  # Seeds the demo workspace on the first boot only (about a minute), then serves.
-  app = "sh -c 'citewise demo seed --if-empty && exec uvicorn citewise.api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*'"
+  app = "uvicorn citewise.api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"
   # Scheduled scans. The read-only demo has no schedules: keep it at 0 machines there
   # (fly scale count worker=0) and scale it up when you run live scans.
   worker = "citewise worker"
@@ -36,7 +39,7 @@ primary_region = "iad"
   min_machines_running = 0
 
   [[http_service.checks]]
-    grace_period = "180s"   # first boot seeds the demo before uvicorn starts
+    grace_period = "30s"
     interval = "30s"
     method = "GET"
     timeout = "5s"

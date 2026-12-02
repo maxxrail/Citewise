@@ -1,14 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { apiPost } from "@/lib/api";
+import { COOKIE, verify } from "@/lib/session";
 
 export type ReviewState = { error?: string; done?: string };
 
 /** Approve or reject a draft. Server Actions are public POST endpoints, so the inputs
  * are validated here; the API enforces the rest (guardrails, state machine, read-only). */
 export async function review(_: ReviewState, form: FormData): Promise<ReviewState> {
+  // Server Actions are POST endpoints of their own: the page-level proxy check doesn't
+  // cover them, so verify the session here too (Next 16 data-security guide).
+  if (!verify((await cookies()).get(COOKIE)?.value)) return { error: "Your session expired. Sign in again." };
   const itemId = Number(form.get("itemId"));
   const brandId = Number(form.get("brandId"));
   const action = form.get("action");
