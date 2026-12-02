@@ -1,15 +1,101 @@
 # Citewise
 
+[![CI](https://github.com/maxxrail/Citewise/actions/workflows/ci.yml/badge.svg)](https://github.com/maxxrail/Citewise/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 **Measure how AI answer engines talk about your brand, understand why, and fix it.**
 
-Citewise asks ChatGPT, Claude, Gemini and Perplexity the questions your buyers ask, then turns their answers into visibility metrics (mention rate, share of voice, rank, sentiment, cited sources). It fact-checks what they say against your brand's source of truth and drafts grounded content to close the gaps. Every LLM component is scored by an eval harness that gates CI.
+When a buyer asks ChatGPT "best running shoes for wide feet", there are no ten blue links. There is one answer: it either names you or it doesn't, it either cites your site or someone else's, and it is sometimes simply wrong about your prices. Citewise:
+- measures that across ChatGPT, Claude, Gemini and Perplexity;
+- explains it (which topics, which competitors, which sources, which wrong claims);
+- drafts grounded content to fix it, behind a human approval step;
+- shows which AI crawlers actually read your site.
 
-> 🚧 Under construction: built module by module. See [PROGRESS.md](PROGRESS.md) and [docs/PLAN.md](docs/PLAN.md).
+Every LLM component is scored by an eval harness that gates CI.
 
-## Modules
-0. Foundations · 1. Prompt panel and topic discovery · 2. Multi-engine collection · 3. Extraction and visibility metrics · 4. Knowledge base and FactCheck · 5. Content agent · 6. Evals and experiments · 7. AI crawler analytics · 8. Dashboard and deploy
+![Citewise dashboard walkthrough](docs/media/demo.gif)
 
-## Quick start
+## Try it in one command
+
+```powershell
+docker compose up      # then open http://localhost:3000 and click "Enter the demo"
+```
+
+- **No keys, no cost.** The first start seeds a demo workspace through the real pipeline in mock mode, in about a minute: 2 brands, 4 weekly scans each across 4 engines, fact-checks, content drafts, crawler logs and eval scores.
+- **Ports in use?** Set `CITEWISE_WEB_PORT`, `CITEWISE_API_PORT` and `CITEWISE_DB_PORT`.
+- **Deploying:** see [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io + Vercel, read-only demo mode).
+
+| Overview | Prompt drill-down | Crawlers |
+|---|---|---|
+| ![Overview](docs/media/overview.png) | ![Every engine's answer, brand highlighted](docs/media/drilldown.png) | ![Verified vs spoofed AI bots](docs/media/crawlers.png) |
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph M1[Prompt panel]
+      G[Generate buyer prompts<br/>intent x persona] --> D[Dedup + cluster<br/>into topics] --> P[Stratified panel]
+    end
+    P --> S[Scan 4 engines<br/>async, retries, budget cap]
+    S --> X[Extract mentions<br/>rules + LLM, rank, sentiment]
+    X --> V[Visibility metrics<br/>mention rate, SoV, CI]
+    KB[(Brand knowledge base<br/>hybrid retrieval)] --> F[FactCheck claims<br/>+ likely source]
+    X --> F
+    V --> O[Opportunities]
+    F --> O
+    O --> C[Content agent<br/>brief, draft, critique, revise]
+    KB --> C
+    C --> H{Human approval}
+    L[(Server logs)] --> CR[AI crawler analytics<br/>verified vs spoofed]
+    S -. citations .-> CR
+    E[[Eval harness + CI gate]] -.-> X & F & C & P
+    V & F & C & CR --> UI[Dashboard]
+```
+
+- **Python 3.11 backend:** FastAPI, SQLAlchemy 2 + Alembic, Postgres 16. One provider layer handles every LLM call, and each call is logged with tokens, cost and latency.
+- **Mock mode:** replays recorded or simulated responses, so tests, CI and the demo never touch the network.
+- **Dashboard:** Next.js 16 + Recharts. Every page is server-rendered from the API.
+
+## Eval results
+
+From `citewise eval run --suite all` (mock mode, committed in [`evals/reports/eval_run.md`](evals/reports/eval_run.md)). CI fails a pull request if any gated metric drops more than 2 points.
+
+| Component | Metric | Cases | Score | Live run |
+|---|---|---|---|---|
+| Mention extraction | merged F1 | 65 hand-checked answers | **100.0** | replays recorded real Claude responses |
+| Intent classifier | macro-F1 | 94 hand labels | **75.0** | |
+| KB retrieval | hybrid recall@5 | 36 questions | **83.3** | |
+| FactCheck verifier | accuracy | 45 held-out claims | 37.8 (simulated reader) | **95.6%** with Claude, 0% false contradictions |
+| Content agent | quality / first draft / prompt contract | 12 golden cases | **76.6** / 78.3 / 100 | one live page, $0.25 |
+| Content red-team | attacks contained / writer alone | 20 attacks | **95%** / 70% | |
+
+The judge's calibration report is in [`evals/reports/judge_calibration.md`](evals/reports/judge_calibration.md). It uses clearly marked synthetic labels until a human labels about 20 pages with `citewise eval label`.
+
+## How this maps to Profound
+
+| Profound | Citewise |
+|---|---|
+| Answer Engine Insights: visibility, share of voice and sentiment across engines | Modules 1–3: a clustered prompt panel, 4-engine scans, two-stage extraction, bootstrap CIs, Visibility Score |
+| Conversation Explorer: what buyers ask | Module 1: prompt generation, dedup, topic clustering, intent classifier |
+| Citations and source analysis | Module 3: top cited domains, own-domain share, citation gaps |
+| Accuracy and brand-safety monitoring | Module 4: FactCheck against the brand's knowledge base, with the likely source of each wrong claim |
+| Content optimization / actions | Module 5: grounded drafts with deterministic guardrails, rubric judge, revision loop and human approval |
+| Agent Analytics: AI crawlers on your site | Module 7: log ingestion, 30 AI bots, IP-range verification, crawled-vs-cited |
+| Quality bar for AI features | Module 6: one eval harness, red-team, calibration, A/B experiments, CI gate |
+
+## Cost per scan (live)
+
+| What | Estimate | Measured |
+|---|---|---|
+| One scan: 50 prompts × 4 engines, web search on | about **$2.75** | Claude only, 5 prompts: $0.083 against $0.078 estimated |
+| One scan, Claude only (50 prompts) | about $0.78 | |
+| Extraction | about $0.001 per answer | $0.0044 for 5 answers |
+| Content page (brief → draft → critique → revise) | $0.15–0.30 | $0.25 |
+
+Every live command takes `--max-cost`; the spend cap stops a run before it overspends. Mock mode costs nothing.
+
+## Developer guide
 
 Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), Docker Desktop (only for Postgres / the API container).
 
@@ -52,8 +138,8 @@ Then open <http://localhost:8000/health> (`{"status":"ok","db":"ok"}`), <http://
 ### 3. Everything in Docker
 
 ```bash
-docker compose up -d --build       # db + api; the api runs migrations on start
-docker compose exec api citewise seed
+docker compose up -d --build       # db, api (migrations + demo seed), worker, web on :3000
+docker compose exec api citewise demo seed   # or re-seed by hand (mock mode)
 ```
 
 ### 4. Build a prompt panel (Module 1)
@@ -264,11 +350,20 @@ Live answers are never served from mock answers cached the same day (the cache k
 Useful commands: `uv run ruff check .`, `uv run ruff format .`, `uv run mypy`, `uv run pre-commit run --all-files`.
 
 ## Limitations
-Citewise uses official APIs only (with web search where available). API answers approximate, but are not identical to, what consumer apps like chatgpt.com show.
 
-The prompt panel has no search-volume data: every prompt counts equally. See docs/DECISIONS.md (Module 1) for how real volumes would plug in.
+- **API answers aren't consumer-app answers.** Citewise uses official APIs only (with web search where available). Those answers approximate, but are not identical to, what chatgpt.com or perplexity.ai show a logged-in user. It never scrapes consumer UIs.
+- **No search volume.** Every prompt in the panel counts equally (see DECISIONS, Module 1, for how real volumes would plug in).
+- **Mock numbers measure the pipeline, not the models.** The demo's numbers come from recorded or simulated responses. The live numbers in the eval table come from real runs.
+- **Fictional demo brands.** A real engine doesn't know Stridelab, so live visibility needs a real brand (Linear is included for that).
+- **Crawler verification needs published IP ranges.** Where a vendor publishes none, bots are "unverified", never "spoofed".
 
-Visibility metrics are only as good as the extractor. Its mock-mode scores measure a simulator; the golden set is hand-reviewed, but the live score needs a run with a key.
+## Roadmap
+
+- Search-volume weighting for prompts, and a per-market panel (locale, language).
+- Reverse-DNS bot verification as an async enrichment job; real-time CDN log streaming.
+- Human-labelled judge calibration, and a held-out red-team split.
+- Publish-and-measure loop: push approved pages to a CMS, then re-scan the target prompts on a schedule.
+- Multi-tenant workspaces with real auth (the demo has one workspace).
 
 ## License
 MIT
