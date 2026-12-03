@@ -664,4 +664,4 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 1. ~~Deploy~~: done 2026-12-03, see above.
 2. **Run one live scan** of Linear (the commands are at the end of `docs/WRITEUP.md`, about $3 with the cap) and fill in the `[LIVE SCAN]` paragraph.
 3. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
-4. Add `API_TOKEN` (and the Module 6 logging variables) to `.env.example`; my permissions don't allow editing it.
+4. ~~Add `API_TOKEN` and the Module 6 logging variables to `.env.example`~~: done 2026-12-03.
