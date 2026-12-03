@@ -227,17 +227,9 @@ From `citewise eval run --suite all` (mock mode, committed in [`evals/reports/ev
 
 The judge's calibration report is in [`evals/reports/judge_calibration.md`](evals/reports/judge_calibration.md). It uses clearly marked synthetic labels until a human labels about 20 pages with `citewise eval label`.
 
-## How this maps to Profound
+## Related tools
 
-| Profound | Citewise |
-|---|---|
-| Answer Engine Insights: visibility, share of voice and sentiment across engines | Modules 1–3: a clustered prompt panel, 4-engine scans, two-stage extraction, bootstrap CIs, Visibility Score |
-| Conversation Explorer: what buyers ask | Module 1: prompt generation, dedup, topic clustering, intent classifier |
-| Citations and source analysis | Module 3: top cited domains, own-domain share, citation gaps |
-| Accuracy and brand-safety monitoring | Module 4: FactCheck against the brand's knowledge base, with the likely source of each wrong claim |
-| Content optimization / actions | Module 5: grounded drafts with deterministic guardrails, rubric judge, revision loop and human approval |
-| Agent Analytics: AI crawlers on your site | Module 7: log ingestion, 30 AI bots, IP-range verification, crawled-vs-cited |
-| Quality bar for AI features | Module 6: one eval harness, red-team, calibration, A/B experiments, CI gate |
+Citewise is a small, open-source take on AI-search visibility, the category of commercial products such as Profound. It covers the core loop: a prompt panel, multi-engine scans, visibility metrics, FactCheck, a content agent, crawler analytics and an eval harness.
 
 ## Cost per scan (live)
 

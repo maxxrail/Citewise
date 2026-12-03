@@ -4,11 +4,9 @@
 
 An open-source platform that measures how AI answer engines (ChatGPT, Claude, Gemini, Perplexity) talk about a brand, explains why, and drafts grounded content to improve it, with an eval framework that proves the outputs are good.
 
-## Why this project, for Profound
+## What it covers
 
-Profound sells "AI search visibility": Answer Engine Insights, Prompt Volumes, Agent Analytics, FactCheck, Sentiment, and an AI Marketer that drafts content. Their AI/ML Engineer posting asks for:
-
-| Profound AI/ML Engineer requirement | Where Citewise shows it |
+| Capability | Where Citewise has it |
 |---|---|
 | NLP at scale: classification, ranking, clustering, topic extraction, summarization | M1 prompt clustering + intent classification, M3 mention/rank/sentiment extraction |
 | End-to-end LLM content workflows: topic discovery → brief → draft → revision → publish-ready | M5 content agent |
@@ -56,7 +54,3 @@ Each module is a standalone spec in `docs/modules/`. Build them in order. Each o
 - Mock mode by default. Real runs need `CITEWISE_MODE=live` and a `--max-cost` flag.
 - Default demo scan: 50 prompts × 4 engines ≈ 200 calls. Aim for under ~$3 per full scan. Use small/cheap models for extraction and judging.
 - Cache by (engine, model, prompt hash, date) so re-runs on the same day are free.
-
-## What to say in the application
-
-"I built a small version of Profound's core loop end-to-end: prompt discovery, multi-engine collection, NLP extraction into visibility metrics, fact-checking with RAG, a content agent, and an eval harness that gates CI. Here's the live demo, here are the eval numbers, and here's what I'd do next with your 2B-prompt dataset."

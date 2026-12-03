@@ -624,8 +624,8 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 - **Docker:** compose runs db + api (migrate + seed) + worker + web; the web image is a standalone Next.js server.
 - **Deploy:** `fly.toml` (API and worker process groups, release-command migrate + seed, auto-stop) and `web/vercel.json`. `docs/DEPLOY.md` has exact steps, checked against the Fly and Vercel docs 2026-12-02.
 - **CI:** new `web` job (generated types up to date, typecheck, lint, build) and `e2e` job (`docker compose up --wait` + Playwright smoke test).
-- **Hiring docs:**
-  - README: badges, demo GIF, screenshots, Mermaid architecture, eval table, mapping to Profound, cost per scan, limitations, roadmap.
+- **Project docs:**
+  - README: badges, demo GIF, screenshots, Mermaid architecture, eval table, related tools, cost per scan, limitations, roadmap.
   - `docs/WRITEUP.md`: about 1,330 words, with slots for your live-scan numbers.
   - The 2-minute video was dropped (2026-12-03, Maxx's call); `docs/VIDEO_SCRIPT.md` deleted.
 

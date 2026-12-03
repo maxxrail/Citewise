@@ -1,7 +1,7 @@
 # Module 1 — Prompt panel and topic discovery
 
-## Why Profound cares
-Profound's "Prompt Volumes" shows what people actually ask AI, grouped by intent. Their AI/ML Engineer posting asks for **classification, clustering and topic discovery** on large text datasets. This module is that, at small scale.
+## Why it matters
+Knowing what people actually ask AI, grouped by intent, is the base of every visibility metric. This module is **classification, clustering and topic discovery** on a text dataset, at small scale.
 
 ## Goal
 Given a brand (category, competitors, audience), build a realistic, de-duplicated, topic-clustered **prompt panel**: the set of questions real buyers ask AI assistants.

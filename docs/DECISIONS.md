@@ -48,7 +48,7 @@ Format: **Decision** — why — alternative rejected.
 - **Re-clustering clears `in_panel`.** The panel was stratified over the old topics, and `build` refuses to run while any prompt lacks a topic or intent.
 - **Mock clusters were verified identical on Linux.** The full suite ran in a `python3.12-bookworm` container from a clean `git archive` (the CI checkout), and the fixture-currency tests passed. Silhouette scores for k=11 vs k=12 differ by only 0.005, so a future scikit-learn or BLAS change could flip k. If so, the staleness test fails loudly and the fix is to re-record.
 - **The panel report is written to `evals/reports/`, not `reports/`.** CLAUDE.md's repo layout puts committed reports there, and the spec's `reports/` path predates that layout.
-- **Search volume is out of scope. With real data:** join panel prompts to a clickstream or search-panel source (e.g. Google Ads Keyword Planner volumes for the nearest keyword, or a licensed AI-prompt panel like Profound's), map each prompt to its nearest keyword cluster by embedding, and weight share of voice by estimated volume per topic. Without such data, every prompt counts equally, and the README says so.
+- **Search volume is out of scope. With real data:** join panel prompts to a clickstream or search-panel source (e.g. Google Ads Keyword Planner volumes for the nearest keyword, or a licensed AI-prompt panel), map each prompt to its nearest keyword cluster by embedding, and weight share of voice by estimated volume per topic. Without such data, every prompt counts equally, and the README says so.
 
 ### Module 1 review (2026-11-23)
 
