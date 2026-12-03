@@ -94,4 +94,4 @@ citewise/
 
 ## Definition of "ready to ship"
 
-By the end of Module 8 a stranger can: clone the repo, `docker compose up`, open the dashboard, add a brand, run a visibility scan in mock mode (or with real keys), and see share-of-voice charts, citations, fact-check flags, content drafts, and eval scores. A live demo URL and a 2-minute video exist.
+By the end of Module 8 a stranger can: clone the repo, `docker compose up`, open the dashboard, add a brand, run a visibility scan in mock mode (or with real keys), and see share-of-voice charts, citations, fact-check flags, content drafts, and eval scores. A live demo URL exists.
