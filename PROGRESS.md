@@ -627,7 +627,7 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 - **Hiring docs:**
   - README: badges, demo GIF, screenshots, Mermaid architecture, eval table, mapping to Profound, cost per scan, limitations, roadmap.
   - `docs/WRITEUP.md`: about 1,330 words, with slots for your live-scan numbers.
-  - `docs/VIDEO_SCRIPT.md`: the 2-minute script.
+  - The 2-minute video was dropped (2026-12-03, Maxx's call); `docs/VIDEO_SCRIPT.md` deleted.
 
 **Acceptance:**
 - ✅ `docker compose up` → dashboard on :3000 shows demo data on every page with no keys. Verified on a fresh isolated compose project: all containers healthy via `up --wait`, every page renders for both demo brands, and Linear (no scans) gets empty states.
@@ -664,6 +664,5 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 **Maxx must do:**
 1. **Deploy** following `docs/DEPLOY.md` (Fly + Vercel, about 30 min), then put the live URL here: `Live demo: <url>`.
 2. **Run one live scan** of Linear (the commands are at the end of `docs/WRITEUP.md`, about $3 with the cap) and fill in the `[LIVE SCAN]` paragraph.
-3. **Record the 2-minute video** from `docs/VIDEO_SCRIPT.md` and link it in README and here.
-4. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
-5. Add `API_TOKEN` (and the Module 6 logging variables) to `.env.example`; my permissions don't allow editing it.
+3. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
+4. Add `API_TOKEN` (and the Module 6 logging variables) to `.env.example`; my permissions don't allow editing it.

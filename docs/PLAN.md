@@ -33,7 +33,7 @@ Each module is a standalone spec in `docs/modules/`. Build them in order. Each o
 | 5 | Content agent | Finds gap prompts, writes brief → draft → critique → revision, with citations, into an approval queue | 2 |
 | 6 | Evals, experiments and observability | `citewise eval run` scores extractors + content on rubrics; prompt-version A/B report; CI regression gate | 1–2 |
 | 7 | AI crawler analytics | Upload server logs → which AI bots crawl which pages, verified vs spoofed, crawl vs citation overlap | 1 |
-| 8 | Dashboard and ship | Next.js dashboard, auth, deploy, demo data, README, write-up, video | 2–3 |
+| 8 | Dashboard and ship | Next.js dashboard, auth, deploy, demo data, README, write-up | 2–3 |
 
 ## Data model (grows per module)
 
