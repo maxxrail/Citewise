@@ -1,7 +1,7 @@
 # Module 3 — Extraction and visibility metrics
 
-## Why Profound cares
-Raw answers are useless until they become signals: *was the brand mentioned, where in the ranking, how positively, which sources drove it*. The posting asks for **classification, ranking, entity work on text, and SQL**, plus **turning text datasets into product features**. This module is the core of the portfolio piece.
+## Why it matters
+Raw answers are useless until they become signals: *was the brand mentioned, where in the ranking, how positively, which sources drove it*. This is **classification, ranking, entity work on text, and SQL**, turning a text dataset into product metrics. It is the core of the project.
 
 ## Goal
 Turn every answer into structured mentions, then compute visibility metrics per brand, engine, topic and intent, and **prove the extractor is accurate**.

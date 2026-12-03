@@ -1,7 +1,7 @@
 # Module 5 — Content agent ("AI Marketer" lite)
 
-## Why Profound cares
-Profound's AI Marketer finds the marketing work, drafts it, and asks for approval. The posting asks for **end-to-end LLM content workflows: topic discovery → briefs → drafts → revision loops → publish-ready assets**, with brand voice and citations.
+## Why it matters
+Measuring visibility is only half the loop; the other half is fixing it. This is an **end-to-end LLM content workflow: topic discovery → briefs → drafts → revision loops → publish-ready assets**, with brand voice, citations and human approval.
 
 ## Goal
 An agent that turns visibility gaps and fact errors into reviewed, grounded, publish-ready content, with a human approval step.

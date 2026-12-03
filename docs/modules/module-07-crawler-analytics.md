@@ -1,7 +1,7 @@
 # Module 7 — AI crawler analytics ("Agent Analytics" lite)
 
-## Why Profound cares
-Profound's Agent Analytics shows how AI bots crawl, cite and refer to a site. It's a classic **large-log data pipeline** problem with a security angle (spoofed bots).
+## Why it matters
+Site owners want to know how AI bots crawl, cite and refer to their site. It's a classic **large-log data pipeline** problem with a security angle (spoofed bots).
 
 ## Goal
 Ingest web server logs, find AI crawler and AI-referral traffic, verify the bots, and connect crawled pages to citations seen in Module 2.

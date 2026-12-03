@@ -1,6 +1,6 @@
 # CLAUDE.md — instructions for Claude Code
 
-You are building **Citewise**, an open-source AI-search visibility platform (a small, honest version of what Profound does). The owner is Maxx. He wants **you** to do the engineering, one module at a time. Read this file, then `docs/PLAN.md`, then `PROGRESS.md`, before every session.
+You are building **Citewise**, an open-source AI-search visibility platform, kept small and honest. The owner is Maxx. He wants **you** to do the engineering, one module at a time. Read this file, then `docs/PLAN.md`, then `PROGRESS.md`, before every session.
 
 ## How to work
 
@@ -18,7 +18,7 @@ You are building **Citewise**, an open-source AI-search visibility platform (a s
 ## Your helpers (in `.claude/`)
 
 - Subagents: `api-docs-checker` (use **before** writing any provider adapter), `test-writer`, `eval-designer` (golden sets, rubrics, red-team), `code-reviewer` (run before finishing a module).
-- Commands Maxx uses: `/next`, `/build-module NN`, `/review-module NN`, `/status`, `/fix-tests`, `/interview-prep`, `/ship-check`.
+- Commands Maxx uses: `/next`, `/build-module NN`, `/review-module NN`, `/status`, `/fix-tests`, `/ship-check`.
 - A hook auto-formats `src/citewise/` and `tests/` with ruff after every edit. `CITEWISE_MODE=mock` is set by default in `.claude/settings.json`.
 - You can't read `.env`. If you need a key's presence, check `settings` at runtime, never print secrets.
 
@@ -83,7 +83,7 @@ citewise/
   data/               sample brands (YAML), brand voice, knowledge-base docs, sample logs
   tests/              pytest; fixtures/ holds mock provider responses
   web/                Next.js dashboard (Module 8)
-  docs/               PLAN, DECISIONS, INTERVIEW_PREP, modules/
+  docs/               PLAN, DECISIONS, DEPLOY, WRITEUP, modules/
   Dockerfile, docker-compose.yml, pyproject.toml, uv.lock, alembic.ini
   .env.example, .dockerignore, .gitattributes, .gitignore, .gitleaksignore, .pre-commit-config.yaml
   README.md, CHANGELOG.md, LICENSE, CLAUDE.md, PROGRESS.md, START_HERE.md

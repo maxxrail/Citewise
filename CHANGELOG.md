@@ -27,7 +27,7 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
   - `fly.toml` for the API and worker, `web/vercel.json`, and `docs/DEPLOY.md`.
 - CI jobs `web` (types up to date, typecheck, lint, build) and `e2e` (compose + Playwright smoke test).
 - **Docs and media:**
-  - README rewrite (GIF, screenshots, architecture, eval table, mapping to Profound, costs, limitations, roadmap);
+  - README rewrite (GIF, screenshots, architecture, eval table, related tools, costs, limitations, roadmap);
   - `docs/WRITEUP.md` and `docs/VIDEO_SCRIPT.md`;
   - `scripts/record_demo.mjs` and `scripts/export_openapi.py`.
 

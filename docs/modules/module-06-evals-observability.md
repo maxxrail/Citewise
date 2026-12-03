@@ -1,7 +1,7 @@
 # Module 6 — Evals, experiments and observability
 
-## Why Profound cares
-The posting asks directly for **eval frameworks (factuality, coverage, tone, safety, originality) using rubric-based LLM evals, human review, and red-teaming**, plus **experiments on quality, cost and latency**. This is the module that separates this project from a wrapper demo.
+## Why it matters
+LLM outputs need **eval frameworks (factuality, coverage, tone, safety, originality) using rubric-based LLM evals, human review, and red-teaming**, plus **experiments on quality, cost and latency**. This is the module that separates this project from a wrapper demo.
 
 ## Goal
 One eval harness for every LLM component, a way to A/B prompt versions and models, and a CI gate that blocks quality regressions.

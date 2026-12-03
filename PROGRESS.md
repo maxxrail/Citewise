@@ -10,7 +10,7 @@
 | 5 | Content agent | ✅ done | 413 tests; acceptance verified on Postgres + SQLite (mock) 2026-11-24; live content run done 2026-12-01 ($0.25), 2 bugs fixed |
 | 6 | Evals, experiments and observability | ✅ done | 451 tests; acceptance verified in mock 2026-12-01 (CI gate also checked on Linux); human labels and a live experiment still to do |
 | 7 | AI crawler analytics | ✅ done | 504 tests; 500k-line ingest 10.6 s / 13 MB peak heap on Postgres 2026-12-01 |
-| 8 | Dashboard and ship | 🟨 built, awaiting deploy | 516 tests + Playwright; compose stack verified 2026-12-02; live URL pending (Maxx follows docs/DEPLOY.md) |
+| 8 | Dashboard and ship | ✅ done | 516 tests + Playwright; compose stack verified 2026-12-02; live at https://citewise-iota.vercel.app (deployed 2026-12-03) |
 
 Statuses: ⬜ not started · 🟨 in progress · ✅ done (all acceptance criteria pass) · 🔁 reviewed
 
@@ -624,8 +624,8 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 - **Docker:** compose runs db + api (migrate + seed) + worker + web; the web image is a standalone Next.js server.
 - **Deploy:** `fly.toml` (API and worker process groups, release-command migrate + seed, auto-stop) and `web/vercel.json`. `docs/DEPLOY.md` has exact steps, checked against the Fly and Vercel docs 2026-12-02.
 - **CI:** new `web` job (generated types up to date, typecheck, lint, build) and `e2e` job (`docker compose up --wait` + Playwright smoke test).
-- **Hiring docs:**
-  - README: badges, demo GIF, screenshots, Mermaid architecture, eval table, mapping to Profound, cost per scan, limitations, roadmap.
+- **Project docs:**
+  - README: badges, demo GIF, screenshots, Mermaid architecture, eval table, related tools, cost per scan, limitations, roadmap.
   - `docs/WRITEUP.md`: about 1,330 words, with slots for your live-scan numbers.
   - The 2-minute video was dropped (2026-12-03, Maxx's call); `docs/VIDEO_SCRIPT.md` deleted.
 
@@ -633,7 +633,7 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 - ✅ `docker compose up` → dashboard on :3000 shows demo data on every page with no keys. Verified on a fresh isolated compose project: all containers healthy via `up --wait`, every page renders for both demo brands, and Linear (no scans) gets empty states.
 - ✅ **Lighthouse accessibility 100** on the Overview (production build), best practices 100, performance 85–88.
 - ✅ The Playwright smoke test (demo login → overview → prompt drill-down → approve a draft) passes against the production compose build, and runs in CI.
-- ⏳ `docs/DEPLOY.md` followed once: **Maxx** deploys and records the live URL below.
+- ✅ `docs/DEPLOY.md` followed once (2026-12-03). **Live demo: https://citewise-iota.vercel.app** (API: https://citewise-api-maxx.fly.dev, Fly Managed Postgres Developer plan, worker scaled to 0). Checked: `/health` ok, `/brands` 401 without the token and 200 with it, and the Playwright "every dashboard page" test passes against the live URL.
 - ✅ The README eval table is filled from `citewise eval run` (`evals/reports/eval_run.md`), plus the live FactCheck numbers.
 
 **Findings along the way:**
@@ -654,7 +654,6 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
   - hand-kept types.
 
 **Known gaps:**
-- No live deploy yet.
 - The `[LIVE SCAN]` paragraph in WRITEUP is empty.
 - Judge calibration still uses mock labels.
 - Endpoints from Modules 3–7 that return dicts have hand-written TS interfaces.
@@ -662,7 +661,7 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 - The demo trend is sample variation, not time.
 
 **Maxx must do:**
-1. **Deploy** following `docs/DEPLOY.md` (Fly + Vercel, about 30 min), then put the live URL here: `Live demo: <url>`.
+1. ~~Deploy~~: done 2026-12-03, see above.
 2. **Run one live scan** of Linear (the commands are at the end of `docs/WRITEUP.md`, about $3 with the cap) and fill in the `[LIVE SCAN]` paragraph.
 3. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
-4. Add `API_TOKEN` (and the Module 6 logging variables) to `.env.example`; my permissions don't allow editing it.
+4. ~~Add `API_TOKEN` and the Module 6 logging variables to `.env.example`~~: done 2026-12-03.

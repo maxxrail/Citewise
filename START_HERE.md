@@ -13,11 +13,10 @@
 | `settings.json` | Pre-approves safe commands (uv, pytest, ruff, git commit), asks before `git push` or real paid scans, blocks reading `.env`, defaults to mock mode, auto-formats code after edits |
 | `commands/next.md` | `/next`: builds the next unfinished module (easiest way to go) |
 | `commands/build-module.md` | `/build-module 03`: builds a specific module |
-| `commands/review-module.md` | `/review-module 03`: interviewer-style review + fixes |
+| `commands/review-module.md` | `/review-module 03`: critical review + fixes |
 | `commands/status.md` | `/status`: where things stand, what to type next |
 | `commands/fix-tests.md` | `/fix-tests`: gets tests green without cheating |
-| `commands/interview-prep.md` | `/interview-prep`: quizzes you on your own code |
-| `commands/ship-check.md` | `/ship-check`: final checklist before you apply |
+| `commands/ship-check.md` | `/ship-check`: final checklist before you share it |
 | `agents/*.md` | Subagents Claude Code calls itself: docs checker, test writer, eval designer, code reviewer |
 
 Personal overrides go in `.claude/settings.local.json` (already git-ignored).
@@ -44,10 +43,9 @@ Then check the work yourself (it gives you the commands), commit/push in GitHub 
 |---|---|
 | `settings.json` | Permissions: Claude Code can run uv/pytest/ruff/docker/git commit without asking you every time; it **asks** before `git push` or a real (paid) scan; it can't read your `.env` |
 | `commands/build-module.md` | `/build-module 03` builds a module from its spec |
-| `commands/review-module.md` | `/review-module 03` runs an interviewer-style review, fixes issues, writes interview prep |
+| `commands/review-module.md` | `/review-module 03` runs a critical review and fixes issues |
 | `commands/status.md` | `/status` shows where you are and the next command to type |
 | `commands/fix-tests.md` | `/fix-tests` gets tests green without cheating |
-| `commands/interview-prep.md` | `/interview-prep` mock interview on your own code |
 | `agents/code-reviewer.md` | Subagent that reviews code with a fresh eye |
 | `agents/eval-designer.md` | Subagent that drafts golden datasets, rubrics and red-team cases |
 
@@ -55,7 +53,7 @@ Your own personal overrides go in `.claude/settings.local.json` (git-ignored).
 
 ## Things only you can do
 - **API keys** (from Module 2): put them in `.env`. Budget ~$10–20 total for real scans across the whole project. Set spending limits on each provider dashboard.
-- **Label data** (Modules 3 and 6): review ~20–60 golden examples. This is what makes the eval numbers believable in an interview. Don't skip it.
+- **Label data** (Modules 3 and 6): review ~20–60 golden examples. This is what makes the eval numbers believable. Don't skip it.
 - **One real scan** (Module 8): run a live scan on a real brand so the write-up has real numbers.
 - **Deploy** (Module 8): create Railway/Fly + Vercel accounts and follow `docs/DEPLOY.md`.
 

@@ -1,7 +1,7 @@
 # Module 8 — Dashboard and ship
 
 ## Goal
-Make it something a Profound engineer can click through in 2 minutes, and something a stranger can deploy.
+Make it something a visitor can click through in 2 minutes, and something a stranger can deploy.
 
 ## Build
 1. **Next.js dashboard** (`web/`, App Router, TypeScript, Tailwind, Recharts; typed API client generated from FastAPI's OpenAPI with `openapi-typescript`)
@@ -20,8 +20,8 @@ Make it something a Profound engineer can click through in 2 minutes, and someth
    - Dockerfiles for `api` and `web`; `docker compose up` runs everything locally (db, api, worker, web).
    - Deploy to Railway or Fly.io (api + worker + Postgres) and Vercel (web). Write `docs/DEPLOY.md` with exact steps Maxx can follow; Claude Code prepares the config files.
    - The public demo runs in **mock/demo mode** so it never spends money.
-5. **Polish for hiring**
-   - `README.md`: problem, 30-second GIF, architecture diagram (Mermaid), eval results table, "how this maps to Profound" section, quick start, cost per scan, limitations, roadmap.
+5. **Polish**
+   - `README.md`: problem, 30-second GIF, architecture diagram (Mermaid), eval results table, "related tools" section, quick start, cost per scan, limitations, roadmap.
    - `docs/WRITEUP.md`: ~1,200-word technical blog post ("What I learned measuring brand visibility across 4 AI engines"), with real numbers from one live scan Maxx runs.
    - `docs/VIDEO_SCRIPT.md`: 2-minute demo walkthrough script.
    - Badge row: CI, Python version, license (MIT).

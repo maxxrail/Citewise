@@ -93,6 +93,8 @@ vercel --prod
 
 Then put the dashboard's URL into `fly.toml` → `CORS_ORIGINS` and run `fly deploy` again. (Only direct browser calls to the API need it: the dashboard calls the API from its server.)
 
+**After every `fly deploy`, run `fly scale count worker=0 -a <app>` again.** A deploy recreates every process group in `fly.toml`, including the worker.
+
 ## 3. Confirm (2 min)
 
 1. Open the Vercel URL, click **Enter the demo**, and check every page in the sidebar shows data.

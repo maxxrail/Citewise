@@ -1,6 +1,6 @@
 # Module 2 — Multi-engine answer collection
 
-## Why Profound cares
+## Why it matters
 This is the data engine behind "Answer Engine Insights": ask many engines many prompts, reliably, cheaply, repeatedly, and keep everything (text + citations) for analysis.
 
 ## Goal

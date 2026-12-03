@@ -7,7 +7,7 @@ A buyer who asks ChatGPT "best running shoes for wide feet" doesn't get ten blue
 - Why or why not?
 - What would change it?
 
-I built Citewise, an open-source and deliberately small version of what Profound does, to find out how hard each of those questions is. This post is about what surprised me.
+I built Citewise, an open-source and deliberately small AI-search visibility platform, to find out how hard each of those questions is. This post is about what surprised me.
 
 ## 1. The question set is the product
 

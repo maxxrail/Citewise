@@ -1,7 +1,7 @@
 # Module 4 — Brand knowledge base and FactCheck
 
-## Why Profound cares
-Profound's FactCheck traces wrong AI claims back to their sources, and its Context Manager stores brand truth (company, audience, competitors, offerings, strategy). The posting asks for **retrieval for evidence-grounded generation** and **factuality evals**.
+## Why it matters
+Engines say wrong things about brands. FactCheck traces each wrong claim back to its source, checked against a store of brand truth (company, audience, competitors, offerings, strategy). This is **retrieval for evidence-grounded generation** plus **factuality evals**.
 
 ## Goal
 Keep a brand "source of truth", check what engines claim about the brand against it, and point to the web source that probably caused each wrong claim.
