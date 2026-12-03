@@ -2,7 +2,7 @@
 # Syntax checked against docs.fly.io/reference/configuration on 2026-12-02.
 # The public demo runs in mock mode and read-only: it can never spend money or be changed.
 
-app = "citewise-api"          # change to a unique name: fly apps create <name>
+app = "citewise-api-maxx"     # change to a unique name: fly apps create <name>
 primary_region = "iad"
 
 [build]
@@ -21,7 +21,7 @@ primary_region = "iad"
   LOG_FORMAT = "json"
   # The dashboard reads the API server side, so CORS only matters for direct browser use.
   # Replace with your Vercel URL (docs/DEPLOY.md step 2).
-  CORS_ORIGINS = '["https://citewise.vercel.app"]'
+  CORS_ORIGINS = '["https://citewise-iota.vercel.app"]'
   # API_TOKEN is a secret (fly secrets set API_TOKEN=...), never put it here.
 
 [processes]

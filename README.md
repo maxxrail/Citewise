@@ -25,7 +25,8 @@ docker compose up      # then open http://localhost:3000 and click "Enter the de
 - **No keys, no cost.** The first start seeds a demo workspace through the real pipeline in mock mode, in about a minute: 2 brands, 4 weekly scans each across 4 engines, fact-checks, content drafts, crawler logs and eval scores.
 - **Ports in use?** Set `CITEWISE_WEB_PORT`, `CITEWISE_API_PORT` and `CITEWISE_DB_PORT`. The API and database listen on localhost only.
 - **What the demo's numbers are.** All four weekly scans run on the day you seed, each on a different sample of the prompt panel. So the trend line shows sample-to-sample variation, not change over time. Costs on the Ops page are what the calls *would* cost live; mock calls cost nothing.
-- **Deploying:** see [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io + Vercel, read-only demo mode).
+- **Live demo:** <https://citewise-iota.vercel.app> (read-only, mock mode; click "Enter the demo"). The API sleeps when idle, so the first page can take 20–30 seconds.
+- **Deploying your own:** see [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io + Vercel, read-only demo mode).
 
 | Overview | Prompt drill-down | Crawlers |
 |---|---|---|
