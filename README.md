@@ -31,6 +31,159 @@ docker compose up      # then open http://localhost:3000 and click "Enter the de
 |---|---|---|
 | ![Overview](docs/media/overview.png) | ![Every engine's answer, brand highlighted](docs/media/drilldown.png) | ![Verified vs spoofed AI bots](docs/media/crawlers.png) |
 
+## How to use it: step by step
+
+There are two ways to use Citewise:
+- **Part A** explores the demo. It's free, needs no keys and takes 5 minutes.
+- **Part B** tracks your own brand. It needs API keys, and a full scan costs about $3.
+
+Commands are written for PowerShell; on macOS or Linux, replace `$env:X="y"` with `export X=y`.
+
+### Part A: explore the demo (no keys, no cost)
+
+1. **Install** [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
+2. **Get the code:**
+   ```powershell
+   git clone https://github.com/maxxrail/Citewise.git
+   cd Citewise
+   ```
+3. **Start everything:**
+   ```powershell
+   docker compose up
+   ```
+   The first start builds the images and then seeds the demo workspace, which takes a few minutes. It's ready when the `api` container reports healthy. If a port is taken, see "Ports in use?" above.
+4. **Open <http://localhost:3000>** and click **Enter the demo**. If you set `DASHBOARD_PASSWORD`, enter it instead.
+5. **Pick a brand.** The demo has Stridelab (running shoes) and Taskflow (project management). Both are fictional, so engines in mock mode are simulated around them.
+6. **Walk the pages in the sidebar, top to bottom:**
+
+   | Page | What it answers | Try this |
+   |---|---|---|
+   | **Overview** | How often do AI engines mention us, and is that changing? | Read the mention rate with its confidence interval, then compare the four engines. |
+   | **Prompts & topics** | Which buyer questions do we lose? | Open the weakest topic, then a prompt: you see every engine's full answer, your brand highlighted, competitors shaded, and the cited sources. |
+   | **Competitors** | Who gets named instead of us? | Look for *emerging* competitors: companies the engines name that you don't track. |
+   | **Citations** | Which websites do the engines trust? | Find domains cited in answers that leave you out; those are pitch targets. |
+   | **FactCheck** | What do engines get wrong about us? | Open a contradicted claim to see the knowledge-base quote that refutes it and the page it probably came from. |
+   | **Content** | What should we publish to fix it? | Open a draft: each version's scores, guardrail results and the changes between revisions. Approve or reject it with a comment. |
+   | **Crawlers** | Which AI bots read our site? | Compare verified with spoofed bots, and find pages bots crawl that no engine cites. |
+   | **Ops & evals** | What did it cost, and can we trust it? | Check cost per call purpose and the eval scores that gate CI. |
+7. **Stop** with Ctrl+C, or run `docker compose down`. Your data is kept for the next start. To rebuild the demo from scratch, run `docker compose exec api citewise demo seed --reset`.
+
+### Part B: track your own brand
+
+Mock engines are simulators that only know the demo brands; a brand you add gets zero mentions in mock mode. Steps 1–5 below are free to rehearse in mock mode, but real numbers need **live mode** with real API keys.
+
+**1. Install the tools.** You need Python 3.11+, [uv](https://docs.astral.sh/uv/) and Docker Desktop. Then:
+```powershell
+uv sync
+```
+
+**2. Add your keys.** Copy `.env.example` to `.env` and fill in:
+- `CITEWISE_MODE=live`.
+- `ANTHROPIC_API_KEY`. This one key runs all of Citewise's own LLM work (prompt generation, extraction, fact-checking, content), and lets you scan Claude.
+- To scan other engines, add their keys too: `OPENAI_API_KEY` (ChatGPT), `GEMINI_API_KEY` and `PERPLEXITY_API_KEY`. Scan only the engines you have keys for, using `--engines`.
+- `DATABASE_URL`, with the port matching `CITEWISE_DB_PORT` if you changed it.
+
+Run `uv run citewise config` to confirm the mode and which keys are set (it never prints the values).
+
+**3. Start the database:**
+```powershell
+docker compose up -d db
+uv run alembic upgrade head
+```
+
+**4. Describe your brand.** Create `data/brands/<yourbrand>.yaml`, using `data/brands/linear.yaml` as the model:
+```yaml
+name: Acme Notes                  # the name you'll use in every command
+domain: acmenotes.com             # your site, used to spot your own citations
+category: note-taking app         # how a buyer would describe what you sell
+aliases: [Acme]                   # other names engines might use
+competitors: [Notion, Evernote, Obsidian]
+personas: [student, knowledge worker]   # who asks; prompts are generated per persona
+```
+Then load it:
+```powershell
+uv run citewise seed
+```
+Optionally, add `data/brands/<yourbrand>/voice.md` (tone, banned words, reading level) to guide the content agent. Copy the format from `data/brands/linear/voice.md`.
+
+**5. Write your knowledge base.** This is your source of truth: FactCheck compares engine claims against it, and the content agent may only state facts from it. Add one Markdown file per subject (pricing, plans, integrations, security, company) to `data/kb/<yourbrand>/`, each with front matter:
+```markdown
+---
+title: Acme Notes pricing
+category: offerings          # one of: company, offerings, audience, competitors, policies
+as_of: "2026-12-01"          # when you checked these facts
+source_url: https://acmenotes.com/pricing
+---
+# Pricing
+Acme Notes Pro costs $8 per user per month. The free plan allows 3 devices.
+```
+Write short, factual sentences with exact numbers. Then ingest it and check that retrieval finds the right passage:
+```powershell
+uv run citewise kb ingest "Acme Notes" data/kb/acmenotes
+uv run citewise kb search "Acme Notes" "how much does pro cost"
+```
+
+**6. Build the prompt panel.** These are the questions buyers ask AI assistants in your category, generated by intent × persona, de-duplicated and clustered into topics. Cost: under $0.50.
+```powershell
+uv run citewise panel generate "Acme Notes" --max-cost 1
+uv run citewise panel cluster "Acme Notes" --max-cost 1
+uv run citewise panel build "Acme Notes" --size 50
+```
+If you already know what buyers ask, bring your own list instead: `uv run citewise panel import "Acme Notes" my_prompts.csv` (a `text` column).
+
+**7. Scan the engines.** This asks every panel prompt to every engine, with web search on, and stores the answers and their citations. Cost: about $2.75 for 50 prompts × 4 engines, or $0.78 for Claude only. The run is refused if its estimate exceeds `--max-cost`.
+```powershell
+uv run citewise scan run "Acme Notes" --engines openai,anthropic,gemini,perplexity --size 50 --max-cost 4
+```
+Note the run ID it prints. If the run stops (Ctrl+C, a crash, the spend cap), `uv run citewise scan resume <run id>` finishes it without asking anything twice. To rehearse cheaply first, use `--size 5 --engines anthropic`.
+
+**8. Extract mentions and read your visibility.** Cost: about $0.11 for 200 answers.
+```powershell
+uv run citewise extract run <run id>
+uv run citewise metrics show "Acme Notes"              # per engine: mention rate (95% CI), share of voice, rank, sentiment, score
+uv run citewise metrics show "Acme Notes" --by topic   # where you're weakest
+uv run citewise metrics competitors "Acme Notes"       # who's named instead, including competitors you don't track
+```
+
+**9. Fact-check the answers:**
+```powershell
+uv run citewise factcheck run <run id>
+uv run citewise factcheck show "Acme Notes"        # each wrong claim, the KB quote that refutes it, the likely source
+uv run citewise factcheck narrative "Acme Notes"   # per engine: the main positive and negative themes
+```
+
+**10. Draft content to close the gaps.** Each page costs about $0.15–0.30, and nothing is published without your approval.
+```powershell
+uv run citewise content opportunities "Acme Notes"     # ranked gaps, citation targets and fact fixes, each with a reason
+uv run citewise content create <opportunity id>        # brief -> draft -> critique -> revise -> awaiting approval
+uv run citewise content show <item id>                 # read the page, its scores and guardrail results
+uv run citewise content reject <item id> --comment "Mention the 60-day trial."   # your comment drives a revision
+uv run citewise content approve <item id>
+uv run citewise content export <item id>               # Markdown with source footnotes + FAQPage JSON-LD
+```
+Publish the exported page on your site yourself. After the next scan, `uv run citewise content measure <item id>` compares the target prompts before and after.
+
+**11. Optional: see which AI crawlers visit your site.** Export your web server or CDN access log (Nginx/Apache combined format, or a Cloudflare/Vercel CSV). This step makes no LLM calls and costs nothing.
+```powershell
+uv run citewise crawl ingest "Acme Notes" path\to\access.log
+uv run citewise crawl report "Acme Notes" --days 7
+```
+
+**12. See it all in the dashboard.** Start the rest of the stack; it reads the same database you've been writing to:
+```powershell
+docker compose up -d
+```
+Open <http://localhost:3000> and pick your brand.
+
+**13. Scan every week.** Trends need repeated scans of the same panel:
+```powershell
+uv run citewise schedule add "Acme Notes" --cron "0 9 * * 1" --size 50 --max-cost 4   # Mondays 09:00 UTC
+uv run citewise worker                                                              # keep this running
+```
+After each scheduled scan, run steps 8–10 on the new run ID.
+
+The [Developer guide](#developer-guide) below explains every command and option in more depth. To put the dashboard online, see [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## How it works
 
 ```mermaid
