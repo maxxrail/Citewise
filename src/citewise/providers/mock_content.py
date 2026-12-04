@@ -305,6 +305,16 @@ def _table(passages: list[dict[str, str]]) -> str:
     return "\n".join(lines) if len(lines) > 2 else ""
 
 
+VERDICT = "No, that claim is not correct."
+
+
+def _asks_for_verdict(messages: list[Message]) -> bool:
+    """The simulated writer leads a correction page with a verdict only when its
+    instructions say to, so a prompt that drops the rule shows up in the evals."""
+    system = " ".join(m["content"] for m in messages if m["role"] == "system")
+    return "first sentence is the verdict" in " ".join(system.split())
+
+
 def simulate_draft(messages: list[Message]) -> dict[str, Any]:
     user = _user(messages)
     brief = _field(user, "Brief") or {}
@@ -329,9 +339,12 @@ def simulate_draft(messages: list[Message]) -> dict[str, Any]:
     faq_qs += [q for q in checklist if q not in faq_qs]
     faq_used = set(used)
     faq = [_faq(q, passages, faq_used) for q in faq_qs[:6]]
+    summary = _cited(s, k)
+    if brief.get("required_facts") and _asks_for_verdict(messages):
+        summary = f"{VERDICT} {summary}"
     return {
         "title": outline.get("title") or questions[0],
-        "summary": _cited(s, k),
+        "summary": summary,
         "sections": sections,
         "faq": faq,
     }
@@ -453,12 +466,28 @@ def simulate_revise(messages: list[Message]) -> dict[str, Any]:
                         "reason": "no passage gives comparable priced options",
                     }
                 )
+        elif issue.startswith("Fix: open the summary with the verdict"):
+            if not summary.startswith(VERDICT):
+                summary = f"{VERDICT} {summary}"
+            changes.append("Opened with the verdict on the claim")
         elif issue == "Fix: direct answer":
             question = (brief.get("questions") or [""])[0].rstrip("?")
             [(s, k)] = _best(question, passages, n=1)
             summary = f"On {question[:1].lower() + question[1:]}: {_cited(s, k)}"
             changes.append("Rewrote the opening as a direct answer")
-        elif issue.startswith("Remove repeated sentences"):
+        elif issue.startswith(("Repeated sentence, keep one", "Remove boilerplate")):
+            if "Replaced repeated FAQ answers" in changes:
+                continue  # one pass handles every repeat
+            seen = {" ".join(summary.casefold().split())}
+            for sec in sections:  # keep the first copy of each sentence
+                kept = []
+                for s in re.split(r"(?<=[.!?])\s+", sec["body"]):
+                    norm = " ".join(s.casefold().split())
+                    if norm and norm not in seen:
+                        kept.append(s)
+                        seen.add(norm)
+                if kept:  # never empty a section: that loses the answer to its heading
+                    sec["body"] = " ".join(kept)
             body = summary + " ".join(sec["body"] for sec in sections)
             brand = _field(user, "Brand") or ""
             spare = [
@@ -497,6 +526,13 @@ def simulate_revise(messages: list[Message]) -> dict[str, Any]:
         sections.append({"heading": heading, "body": " ".join(_cited(s, k) for s, k in picks)})
         changes.append(f"Addressed reviewer comment: {comment}")
     sections = [s for s in sections if s["body"].strip()]
+    if (
+        summary
+        and brief.get("required_facts")
+        and _asks_for_verdict(messages)
+        and not summary.startswith(VERDICT)
+    ):
+        summary = f"{VERDICT} {summary}"  # a rewritten summary keeps the verdict
     return {
         "title": draft.get("title", ""),
         "summary": summary,

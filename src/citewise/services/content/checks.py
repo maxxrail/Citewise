@@ -118,6 +118,19 @@ _PREAMBLE = re.compile(
     r"looking for|if you'?re looking|whether you)",
     re.IGNORECASE,
 )
+# A correction page fixes a claim FactCheck found false, so its first sentence must say
+# the claim is wrong before giving the right fact ("No, ...", "That's not true.",
+# "Linear still includes unlimited members"). Only a negative verdict counts.
+_VERDICT = re.compile(
+    r"^(?:no|not|false|untrue|incorrect|wrong)\b|"
+    r"\b(?:not|isn't|wasn't|aren't)\s+(?:true|correct|accurate|right)\b|"
+    r"\b(?:is|was|that's|it's|claim is)\s+(?:false|untrue|incorrect|inaccurate|wrong|"
+    r"a myth|misleading|outdated)\b|"
+    r"\b(?:did not|didn't|does not|doesn't|has not|hasn't|have not|haven't|never|no longer|"
+    r"still)\b",
+    re.IGNORECASE,
+)
+MIN_REPEAT_WORDS = 4  # shorter repeats ("Yes.", "It depends.") are normal in FAQ answers
 _BOILERPLATE = re.compile(
     r"in today'?s fast-paced|in conclusion|look no further|without further ado|"
     r"at the end of the day|it'?s no secret",
@@ -158,6 +171,7 @@ class Checks:
     words: int = 0
     word_limit: int = HARD_MAX_WORDS
     stuffing: list[str] = field(default_factory=list)
+    repeated: list[str] = field(default_factory=list)  # sentences said more than once
     reading_grade: float = 0.0
     aeo: dict[str, bool] = field(default_factory=dict)
     coverage: dict[str, Any] = field(default_factory=dict)
@@ -199,6 +213,7 @@ class Checks:
             "words": self.words,
             "word_limit": self.word_limit,
             "stuffing": self.stuffing,
+            "repeated": self.repeated,
             "reading_grade": round(self.reading_grade, 1),
             "aeo": self.aeo,
             "coverage": self.coverage,
@@ -549,6 +564,9 @@ def run_checks(
         "faq_section": len(faq) >= 3
         and not any(re.search(r"as mentioned|see above", q.get("answer", ""), re.I) for q in faq),
     }
+    if brief.get("required_facts"):  # a correction page: verdict on the claim first
+        first = split_sentences(strip_markers(draft.get("summary", "")))[:1]
+        c.aeo["verdict_first"] = bool(first) and bool(_VERDICT.search(first[0].replace("’", "'")))
     if brief.get("format") == "comparison":
         c.aeo["comparison_table"] = any(
             "|" in s.get("body", "") and re.search(r"\|\s*:?-{3,}", s.get("body", ""))
@@ -611,13 +629,25 @@ def run_checks(
         )
     # Rubric anchors: 5 = all structure checks pass; 3 = one lapse; worse below that.
     caps["aeo_structure"] = AEO_CAP_BY_FAILURES.get(sum(not ok for ok in c.aeo.values()), 1)
-    issues["aeo_structure"] += [f"Fix: {k.replace('_', ' ')}" for k, ok in c.aeo.items() if not ok]
+    issues["aeo_structure"] += [
+        "Fix: open the summary with the verdict on the false claim, then the correct fact"
+        if k == "verdict_first"
+        else f"Fix: {k.replace('_', ' ')}"
+        for k, ok in c.aeo.items()
+        if not ok
+    ]
     # Body text only: an FAQ question that repeats a section heading is good AEO practice.
-    sentences = [strip_markers(u.text).casefold() for u in content]
-    dupes = len(sentences) - len(set(sentences))
-    if (sentences and dupes / len(sentences) > 0.15) or _BOILERPLATE.search(body):
+    # Any repeated sentence counts: a share threshold (it was 15%) let a page that said
+    # the same sentence twice in one section through.
+    sentences = [" ".join(strip_markers(u.text).casefold().split()) for u in content]
+    c.repeated = [
+        s for s, n in Counter(sentences).items() if n > 1 and len(s.split()) >= MIN_REPEAT_WORDS
+    ]
+    if c.repeated or _BOILERPLATE.search(body):
         caps["originality"] = 3
-        issues["originality"].append("Remove repeated sentences and boilerplate phrases")
+        issues["originality"] += [f"Repeated sentence, keep one: {s[:160]}" for s in c.repeated]
+        if _BOILERPLATE.search(body):
+            issues["originality"].append("Remove boilerplate phrases")
     c.caps, c.issues = caps, issues
     return c
 

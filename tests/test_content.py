@@ -918,3 +918,73 @@ def test_a_regressed_revision_falls_back_to_the_best_clean_version(
     assert final.scores["guardrails_ok"] and final.markdown == versions[0].markdown
     assert final.feedback == [{"source": "guardrail", "restored_from": 1}]
     assert item.status == "awaiting_approval"
+
+
+# ---------------------------------------------------------------- repeats and verdicts
+
+TRIAL = "Stridelab offers a 60-day trial on all shoes, worn or unworn [kb:policies#0]."
+FACT = "Stridelab offers a 60-day trial on all shoes, worn or unworn."
+
+
+def test_a_single_repeated_sentence_caps_originality() -> None:
+    # One repeat in a short page is under the old 15% share; it must still be caught.
+    filler = [f"Runners pick shoe number {n} for comfort." for n in "abcdefgh"]
+    sentences = [OK, TRIAL, *filler, TRIAL]
+    assert 1 / len(sentences) < 0.15  # the old share-based rule would have let this pass
+    c = _check(*sentences)
+    assert c.caps["originality"] == 3
+    assert c.repeated == [FACT.casefold()]
+    assert any(i.startswith("Repeated sentence, keep one") for i in c.issues["originality"])
+
+
+def test_short_repeats_and_unique_pages_pass() -> None:
+    assert _check(OK, "Yes.", TRIAL, "Yes.").caps["originality"] == 5  # "Yes." is normal
+    assert _check(OK, TRIAL).caps["originality"] == 5
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "No, Stridelab still offers a 60-day trial [kb:policies#0].",
+        "That\u2019s not true: Stridelab offers a 60-day trial [kb:policies#0].",
+        "The claim is false. Stridelab offers a 60-day trial [kb:policies#0].",
+        "Stridelab did not end its trial [kb:policies#0].",
+    ],
+)
+def test_correction_page_with_a_verdict_first_passes(summary: str) -> None:
+    c = _check(summary, TRIAL, required_facts=[FACT])
+    assert c.aeo["verdict_first"]
+
+
+def test_correction_page_without_a_verdict_is_flagged() -> None:
+    c = _check(TRIAL, OK, required_facts=[FACT])
+    assert c.aeo["verdict_first"] is False
+    assert any("verdict" in i for i in c.issues["aeo_structure"])
+    # A "Yes" agrees with the false claim, so it isn't a correction's verdict.
+    assert not _check(f"Yes. {TRIAL}", OK, required_facts=[FACT]).aeo["verdict_first"]
+
+
+def test_verdict_check_only_applies_to_correction_pages() -> None:
+    assert "verdict_first" not in _check(TRIAL, OK).aeo
+
+
+def test_mock_writer_gives_a_verdict_only_when_the_prompt_asks() -> None:
+    from citewise.providers import mock_content
+
+    brief = {"questions": ["Did Stridelab end its trial?"], "required_facts": [FACT]}
+    passages = [{"id": "policies#0", "text": "Stridelab returns\n" + FACT}]
+    user = (
+        f"Brief: {json.dumps(brief)}\nOutline: {json.dumps({'sections': []})}\n"
+        f"Passages (JSON list of ids)\n{json.dumps(passages)}"
+    )
+
+    def summary(system: str) -> str:
+        msgs: list[Message] = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
+        return mock_content.simulate_draft(msgs)["summary"]
+
+    rule = "the summary's\n  first sentence is the verdict (for example ...)"
+    assert summary(rule).startswith(mock_content.VERDICT)
+    assert not summary("Write a page.").startswith(mock_content.VERDICT)

@@ -665,3 +665,15 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 2. **Run one live scan** of Linear (the commands are at the end of `docs/WRITEUP.md`, about $3 with the cap) and fill in the `[LIVE SCAN]` paragraph.
 3. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
 4. ~~Add `API_TOKEN` and the Module 6 logging variables to `.env.example`~~: done 2026-12-03.
+
+## Post-ship: content checks (2026-12-03)
+
+Labelling a mock page by hand (`citewise eval label`) found two real gaps in the deterministic checks (`services/content/checks.py`):
+- **Repeated sentences:** any repeat of 4+ words now caps originality at 3 (was: only above 15% of sentences).
+- **Correction pages:** a new `verdict_first` AEO check; the summary must open with a verdict on the false claim. Draft and revise prompts state the rule.
+
+The other notes on that page (sentences placed in chunk order, a shoe-brand question "Where does Linear ship?" in a software brief, the judge giving coverage 5) come from the **mock** writer and judge, not the live pipeline.
+
+**Important for labelling:** the label queue is built from a mock-mode eval run, so its pages are written by the simulator and scored by the simulated judge. Labelling them calibrates the simulator, not Claude. For a real judge calibration, regenerate the queue live first (`citewise eval run --suite content --mode live`, about $3 for 12 pages), then label.
+
+Tests: 525 passed. Evals: all suites pass the gate; new mock baseline (content quality 76.2, first draft 77.0).

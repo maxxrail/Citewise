@@ -392,3 +392,9 @@ Format: **Decision** — why — alternative rejected.
     - `brandsWithData()` makes one `/timeline` call per brand on each layout render (N+1, fine for a handful of brands).
     - `normalize_url` passes non-URL strings through; the dashboard links only http(s).
     - The demo trend is sample variation, not change over time, and the README says so.
+
+## Content checks follow-up (2026-12-03)
+
+- **Any repeated sentence counts, not a share.** Labelling a mock page by hand showed the same sentence twice in one section with originality still at 5: one repeat in ~14 sentences was under the 15% threshold. Now any repeated sentence of 4+ words caps originality at 3. Shorter repeats ("Yes.", "It depends.") are normal FAQ openers and are ignored. *Rejected:* lowering the share to 5%, which still depends on page length.
+- **Correction pages lead with a verdict.** A `fact_fix` page exists because FactCheck found an engine's claim false, so the answer engines should lift "No, ..." first, not a bare fact the reader has to compare with the claim. The check accepts only a negative verdict (a "Yes" would agree with the false claim) and is lenient on wording ("still", "did not" count). It is an AEO structure check, so a miss costs 2 points of aeo_structure, like any other structure lapse. *Rejected:* a separate guardrail that blocks the page; a missing verdict is a quality problem, not a safety one.
+- **Prompt templates were edited in place (draft v1/v2, revise v1)** rather than versioned to v3/v2: the added line only states a rule the checks now enforce, and the mock writer follows it only when the line is present, so an ablation that removes it still shows up in the evals.

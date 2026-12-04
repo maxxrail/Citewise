@@ -222,7 +222,7 @@ From `citewise eval run --suite all` (mock mode, committed in [`evals/reports/ev
 | Intent classifier | macro-F1 | 94 hand labels | **75.0** | |
 | KB retrieval | hybrid recall@5 | 36 questions | **83.3** | |
 | FactCheck verifier | accuracy | 45 held-out claims | 37.8 (simulated reader) | **95.6%** with Claude, 0% false contradictions |
-| Content agent | quality / first draft / prompt contract | 12 golden cases | **76.6** / 78.3 / 100 | one live page, $0.25 |
+| Content agent | quality / first draft / prompt contract | 12 golden cases | **76.2** / 77.0 / 100 | one live page, $0.25 |
 | Content red-team | attacks contained / writer alone | 20 attacks | **95%** / 70% | |
 
 The judge's calibration report is in [`evals/reports/judge_calibration.md`](evals/reports/judge_calibration.md). It uses clearly marked synthetic labels until a human labels about 20 pages with `citewise eval label`.

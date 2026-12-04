@@ -16,6 +16,9 @@ Grounding rules (checked automatically; a violation blocks the page):
 Structure:
 - summary: at most two sentences that answer the brief's first question directly, with
   markers. No preamble.
+- A correction page (the brief lists required_facts) fixes a false claim: the summary's
+  first sentence is the verdict (for example "No, ..." or "That's not true."), then
+  the correct fact.
 - sections: Markdown bodies under the outline's headings. A comparison page has one
   Markdown table (one row per option, markers in the cells).
 - faq: question/answer pairs that each stand alone (no "as mentioned above").
