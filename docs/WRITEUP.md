@@ -1,6 +1,6 @@
-# What I learned measuring brand visibility across 4 AI engines
+# What I learned measuring brand visibility in AI answer engines
 
-*Draft. Numbers marked **[LIVE SCAN]** come from the full live scan in "Before publishing" at the end. Every other number is from a real run recorded in `PROGRESS.md`, or from the committed eval reports.*
+*Draft. The Linear numbers come from a live Claude-only scan on 2026-12-03. Every other number is from a real run recorded in `PROGRESS.md`, or from the committed eval reports.*
 
 A buyer who asks ChatGPT "best running shoes for wide feet" doesn't get ten blue links. They get one answer: it names a few brands, cites a few pages, and moves on. If you sell running shoes, you'd like to know three things about that answer:
 - Are you in it?
@@ -27,7 +27,7 @@ Each scan asks four engines the same panel through their official APIs, with web
 
 The bigger lesson was statistical. A 50-prompt panel gives a mention rate like "54%", which is meaningless without its interval: in the demo data it is 54% with a 95% bootstrap CI of 39–68%. In the demo, the weekly trend line moves inside that band, and it moves only because each week scans a different sample of the panel. So the dashboard shows the CI next to every rate, and the Visibility Score (0–100, mention rate plus rank plus sentiment) is a summary, not a KPI to chase week to week.
 
-**[LIVE SCAN]** *Mention rate by engine for Linear, 50 prompts × 4 engines: ChatGPT __%, Claude __%, Gemini __%, Perplexity __%. Top competitors by share of voice: __. Run cost: $__ (estimate $2.75).*
+**A live scan of a real brand.** I asked Claude a 50-prompt panel about Linear, the issue tracker (one engine; the other three need their own API keys). Claude mentioned Linear in 82% of answers (95% CI 69–92%), ranked it 1.3 on average when it ranked tools, and recommended it in 56%, for a Visibility Score of 62.6. Mentioned isn't the same as winning, though: against tracked competitors Linear's share of voice is 33%. Jira shows up in 62% of answers, then GitHub Issues (26%), ClickUp (24%) and Asana (22%), and the extractor surfaced untracked names too, led by GitHub, Atlassian and Trello. The sources are the surprise. Only 2.8% of the 211 citations point at linear.app; the most cited source when Linear comes up is a third-party comparison site (8%). The scan cost $0.76 against a $0.78 estimate, plus $0.05 for extraction.
 
 The one live scan I'd done before (Claude only, 5 prompts) taught me something no mock could. The fictional demo brand doesn't exist, so the real engine confidently answered about a *real* company with a similar name. The extractor correctly filed that company as an "emerging competitor" rather than crediting the fictional brand. Live numbers need a real brand.
 
@@ -75,13 +75,13 @@ The code, evals and a demo you can run with `docker compose up` are at github.co
 
 ### Before publishing (Maxx)
 
-1. Run one live scan of a real brand and fill in the **[LIVE SCAN]** paragraph:
+1. ~~Run one live scan of a real brand~~: done 2026-12-03 (Claude only, run 5). To add the other engines once their keys are in `.env`:
    ```powershell
    $env:CITEWISE_MODE="live"
    uv run citewise panel generate Linear --max-cost 1   # Linear has no mock panel: build a live one
    uv run citewise panel cluster Linear --max-cost 1
    uv run citewise panel build Linear --size 50
-   uv run citewise scan run Linear --size 50 --max-cost 4
+   uv run citewise scan run Linear --size 50 --max-cost 4   # all four engines
    uv run citewise extract run <run id>
    uv run citewise metrics show Linear
    ```

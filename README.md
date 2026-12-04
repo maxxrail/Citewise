@@ -236,7 +236,7 @@ Citewise is a small, open-source take on AI-search visibility, the category of c
 | What | Estimate | Measured |
 |---|---|---|
 | One scan: 50 prompts × 4 engines, web search on | about **$2.75** | Claude only, 5 prompts: $0.083 against $0.078 estimated |
-| One scan, Claude only (50 prompts) | about $0.78 | |
+| One scan, Claude only (50 prompts) | about $0.78 | $0.76 (Linear, 2026-12-03) |
 | Extraction | about $0.001 per answer | $0.0044 for 5 answers |
 | Content page (brief → draft → critique → revise) | $0.15–0.30 | $0.25 |
 

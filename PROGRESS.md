@@ -654,7 +654,7 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
   - hand-kept types.
 
 **Known gaps:**
-- The `[LIVE SCAN]` paragraph in WRITEUP is empty.
+- The live scan covers Claude only; OpenAI, Gemini and Perplexity need keys.
 - Judge calibration still uses mock labels.
 - Endpoints from Modules 3–7 that return dicts have hand-written TS interfaces.
 - Light theme only.
@@ -662,7 +662,7 @@ Re-checked read-only with the fix: v2–v4 now pass every guardrail, and v1 stil
 
 **Maxx must do:**
 1. ~~Deploy~~: done 2026-12-03, see above.
-2. **Run one live scan** of Linear (the commands are at the end of `docs/WRITEUP.md`, about $3 with the cap) and fill in the `[LIVE SCAN]` paragraph.
+2. ~~Run one live scan~~: done 2026-12-03, Claude only (see "Live scan" below). Optional: add the other three engines' keys and rescan.
 3. Optional: label about 20 pages (`citewise eval label`) so the calibration report and the Ops page use human labels.
 4. ~~Add `API_TOKEN` and the Module 6 logging variables to `.env.example`~~: done 2026-12-03.
 
@@ -677,3 +677,18 @@ The other notes on that page (sentences placed in chunk order, a shoe-brand ques
 **Important for labelling:** the label queue is built from a mock-mode eval run, so its pages are written by the simulator and scored by the simulated judge. Labelling them calibrates the simulator, not Claude. For a real judge calibration, regenerate the queue live first (`citewise eval run --suite content --mode live`, about $3 for 12 pages), then label.
 
 Tests: 525 passed. Evals: all suites pass the gate; new mock baseline (content quality 76.2, first draft 77.0).
+
+## Live runs (2026-12-03)
+
+**Live scan of Linear, Claude only (run 5).**
+- Panel: the existing live panel (262 prompts, 6 topics); `panel build --size 50` covered all 6 topics.
+- Results: mention rate 82% (95% CI 69–92), share of voice 33%, average rank 1.3, top-3 71%, recommendation rate 56%, net sentiment +0.37, Visibility Score 62.6.
+- Competitors: Jira 62% of answers, GitHub Issues 26%, ClickUp 24%, Asana 22%. Emerging: GitHub, Atlassian, Trello.
+- Citations: 211; own domain 2.8%; top source when Linear is mentioned is ones.com (8%).
+- Cost: scan $0.76 (estimate $0.78, cap $2), extraction $0.05. WRITEUP's live-scan paragraph is filled.
+
+**Live content eval (12 golden cases, Claude writer and judge).**
+- Quality 84.4 (mock: 76.2), first-draft quality 34.8, prompt contract 100, 0 errors, $3.20. Report: `evals/reports/eval_run_live.md`.
+- Both correction pages open with a verdict ("No, ..."), so Claude follows the new rule.
+- Judge scores range 3–5, unlike the mock's all-5s. These pages are in `evals/datasets/label_queue.live.jsonl` for human labelling:
+  `uv run citewise eval label --queue evals/datasets/label_queue.live.jsonl`, then `uv run citewise eval calibrate --queue evals/datasets/label_queue.live.jsonl`.
