@@ -4,6 +4,12 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
 
 ## [Unreleased]
 
+### Fixed (content checks, 2026-12-03, from labelling a page by hand)
+- Any repeated sentence of 4+ words now caps originality at 3 and tells the revise step which sentence to cut. The old rule fired only when more than 15% of sentences repeated, so one sentence said twice in a section passed.
+- Correction pages (FactCheck `fact_fix`) get a new AEO check, `verdict_first`: the summary's first sentence must say the claim is wrong ("No, ...", "That's not true", "did not", "still") before giving the correct fact. The draft (v1, v2) and revise prompts now state the rule.
+- Mock writer: leads a correction page with a verdict only when its prompt asks for one, keeps it through revision, and drops repeated sentences without emptying a section.
+- Mock eval baseline: content quality 76.6 -> 76.2, first draft 78.3 -> 77.0 (the stricter repeat check). Red-team unchanged.
+
 ### Fixed (module-05, after the first live content run, 2026-12-01)
 - Keyword stuffing is counted on prose only. Headings and FAQ questions that mirror the brief's questions no longer trip it (a live Linear page was failed for "Linear's Free plan" in its mandated headings).
 - If redaction can't clear a guardrail (length, stuffing), finalize hands the reviewer the best earlier version that passed every guardrail, copied forward as a `restored` version, instead of a page `approve` would refuse.
