@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+from collections.abc import Awaitable, Callable
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -28,7 +29,7 @@ OPEN_PATHS = {"/health"}
 
 
 @app.middleware("http")
-async def guard(request: Request, call_next):  # type: ignore[no-untyped-def]
+async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     """API_TOKEN: bearer auth on everything but /health (CORS preflights pass through).
     READONLY=true: the public demo serves reads only (no approvals, no scans)."""
     s = get_settings()

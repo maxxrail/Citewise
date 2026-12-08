@@ -4,10 +4,18 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
 from citewise.core.config import REPO_ROOT, get_settings
+
+if TYPE_CHECKING:
+    import numpy as np
+
+    from citewise.models.brand import Brand
+    from citewise.providers.budget import BudgetedChatProvider
+    from citewise.providers.tracking import TrackedEmbedder
 
 panel_app = typer.Typer(
     help="Prompt panel: generate, cluster, classify, select.", no_args_is_help=True
@@ -24,7 +32,7 @@ def _fail(message: str) -> None:
     raise typer.Exit(code=1)
 
 
-def _budgeted_chat(max_cost: float | None):  # type: ignore[no-untyped-def]
+def _budgeted_chat(max_cost: float | None) -> BudgetedChatProvider:
     """The LLM_PROVIDER chat provider behind a spend cap for this command."""
     from citewise.providers import get_chat_provider
     from citewise.providers.budget import BudgetedChatProvider
@@ -33,7 +41,7 @@ def _budgeted_chat(max_cost: float | None):  # type: ignore[no-untyped-def]
     return BudgetedChatProvider(get_chat_provider(), cap)
 
 
-def _budget_note(chat) -> None:  # type: ignore[no-untyped-def]
+def _budget_note(chat: BudgetedChatProvider) -> None:
     typer.echo(f"estimated LLM spend: ${chat.spent_usd:.4f} (cap ${chat.max_cost_usd:.2f})")
     if chat.refused:
         typer.secho(
@@ -208,7 +216,14 @@ def eval_intent(
         _fail(str(exc))
 
 
-def _golden_report(brand, x, labels, path, embedder, max_cost):  # type: ignore[no-untyped-def]
+def _golden_report(
+    brand: Brand,
+    x: np.ndarray,
+    labels: list[str],
+    path: Path,
+    embedder: TrackedEmbedder,
+    max_cost: float | None,
+) -> None:
     """Score both classifiers against hand labels (held out: never in the training set)."""
     from citewise.services.panel.common import as_matrix
     from citewise.services.panel.intent import (
