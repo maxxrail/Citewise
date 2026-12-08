@@ -358,9 +358,9 @@ def test_cli_kb_factcheck_and_retrieval_eval(cli_scanned_db: str, tmp_path: Path
 
     runner = CliRunner()
     out = runner.invoke(cli, ["kb", "ingest", "Taskflow", str(REPO_ROOT / "data/kb/taskflow")])
-    assert out.exit_code == 0 and "5 added" in out.output, out.output
+    assert out.exit_code == 0 and "6 added" in out.output, out.output
     assert (
-        "5 unchanged"
+        "6 unchanged"
         in runner.invoke(
             cli, ["kb", "ingest", "Taskflow", str(REPO_ROOT / "data/kb/taskflow")]
         ).output
