@@ -692,3 +692,23 @@ Tests: 525 passed. Evals: all suites pass the gate; new mock baseline (content q
 - Both correction pages open with a verdict ("No, ..."), so Claude follows the new rule.
 - Judge scores range 3–5, unlike the mock's all-5s. These pages are in `evals/datasets/label_queue.live.jsonl` for human labelling:
   `uv run citewise eval label --queue evals/datasets/label_queue.live.jsonl`, then `uv run citewise eval calibrate --queue evals/datasets/label_queue.live.jsonl`.
+
+## Judge calibration with human labels (2026-12-08)
+
+Maxx labelled all 12 live pages (`evals/datasets/human_labels.jsonl`, filled in through a text worksheet instead of `eval label`; same row format). Report: `evals/reports/judge_calibration.md`. No API calls.
+
+| criterion | Spearman (judge) | kappa pass/fail (judge) | AI minus human, mean |
+|---|---|---|---|
+| factuality | +0.20 | +1.00 | -0.42 |
+| coverage | +0.04 | -0.40 | -0.58 |
+| tone | +0.38 | 0.00 | +0.67 |
+| aeo_structure | -0.17 | -0.14 | -0.42 |
+| originality | -0.10 | -0.09 | +0.17 |
+
+**Reading:** the Haiku judge agrees with the human on pass/fail for factuality only. It is too lenient on tone (missed third-person voice and pipeline wording leaking to readers: "our sources", "not covered here") and too harsh on coverage and AEO structure. The human scored originality 3 on 10 of 12 pages for repetition (the FAQ restates every body section), which the deterministic repeat check doesn't catch because the FAQ paraphrases rather than copies. n = 12, so treat these as directional.
+
+**Findings from the notes:**
+- Comparison pages (Linear vs Jira, Stridelab vs Hoka, Taskflow) leave the competitor column as "Not covered": the KB has too few competitor facts to compare.
+- Chunk numbering: text directly under a file's H1 is chunk #0, so the first `##` section is #1 in files with an intro paragraph (e.g. `data/kb/stridelab/company.md`).
+
+**Possible next steps:** tighten the tone and coverage anchors in `evals/rubrics/content.yaml`, try a stronger judge model, add a check for FAQ answers that restate body sections, add competitor facts to the KBs. Each needs a live re-run (~$3) to measure.
