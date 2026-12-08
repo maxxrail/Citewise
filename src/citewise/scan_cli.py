@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 import typer
 
 from citewise.core.config import get_settings
+
+if TYPE_CHECKING:
+    from citewise.models.collect import Run
 
 scan_app = typer.Typer(help="Run the prompt panel across answer engines.", no_args_is_help=True)
 schedule_app = typer.Typer(help="Recurring scans (run by `citewise worker`).", no_args_is_help=True)
@@ -19,7 +24,7 @@ def _fail(message: str) -> None:
     raise typer.Exit(code=1)
 
 
-def _summary(run) -> None:  # type: ignore[no-untyped-def]
+def _summary(run: Run) -> None:
     color = {"completed": typer.colors.GREEN, "partial": typer.colors.YELLOW}.get(
         run.status, typer.colors.RED
     )
@@ -56,7 +61,7 @@ def _execute_with_progress(
     ) as progress:
         task = progress.add_task("scan", total=total, completed=already, cost=0.0)
 
-        def on_progress(run) -> None:  # type: ignore[no-untyped-def]
+        def on_progress(run: Run) -> None:
             progress.update(task, completed=run.done + run.failed, cost=run.cost_usd)
 
         try:
@@ -301,7 +306,5 @@ def worker() -> None:
         typer.echo("worker stopped")
 
 
-def _now():  # type: ignore[no-untyped-def]
-    from datetime import UTC, datetime
-
+def _now() -> datetime:
     return datetime.now(UTC)

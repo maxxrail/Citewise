@@ -4,16 +4,21 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
 from citewise.core.config import get_settings
 from citewise.panel_cli import MAX_COST_HELP, _budget_note, _budgeted_chat, _fail
 
+if TYPE_CHECKING:
+    from citewise.providers.budget import BudgetedChatProvider
+    from citewise.services.content.pipeline import Deps
+
 content_app = typer.Typer(help="Content agent: find gaps, draft, review.", no_args_is_help=True)
 
 
-def _deps(max_cost: float | None):  # type: ignore[no-untyped-def]
+def _deps(max_cost: float | None) -> tuple[BudgetedChatProvider, Deps]:
     from citewise.providers import get_embedder
     from citewise.services.content.pipeline import Deps
 
@@ -47,7 +52,7 @@ def _print_item(item_id: int) -> None:
         typer.secho(f"  error: {d['error']}", fg=typer.colors.RED)
 
 
-def _run(item_id: int, deps, chat) -> None:  # type: ignore[no-untyped-def]
+def _run(item_id: int, deps: Deps, chat: BudgetedChatProvider) -> None:
     from citewise.core.db import get_sessionmaker
     from citewise.providers.budget import BudgetExceededError
     from citewise.services.content.pipeline import ContentError, run_item
