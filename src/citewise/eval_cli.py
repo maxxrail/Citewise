@@ -281,9 +281,16 @@ def eval_calibrate(
     ),
     queue: Path | None = typer.Option(None, help="Label queue (default evals/datasets/)."),
     labels: Path | None = typer.Option(None, help="Human labels (default evals/datasets/)."),
+    scores_from: str = typer.Option(
+        "labels",
+        help="labels: the scores each label was made next to. queue: the queue's scores "
+        "(use for a queue from `eval rejudge`).",
+    ),
 ) -> None:
     """Judge-human agreement (Spearman, Cohen's kappa on pass/fail). Uses clearly marked
     synthetic labels until human labels exist."""
+    if scores_from not in ("labels", "queue"):
+        raise typer.BadParameter("--scores-from must be labels or queue")
     from citewise.evals import calibration
     from citewise.evals.harness import load_jsonl
 
@@ -300,13 +307,17 @@ def eval_calibrate(
         mock_path = (labels or calibration.HUMAN_LABELS).with_name(calibration.MOCK_LABELS.name)
         mock_path.write_text("".join(json.dumps(r) + "\n" for r in found), encoding="utf-8")
         typer.echo(f"No human labels yet: using SYNTHETIC labels ({mock_path.name}).")
-    cal = calibration.calibrate(rows, found, source)
+    cal = calibration.calibrate(rows, found, source, scores_from_queue=scores_from == "queue")
     s = get_settings()
+    judge_model = s.model_judge
+    if scores_from == "queue":  # a re-judged queue names the model that scored it
+        models = {r.get("rejudged", {}).get("model") for r in rows} - {None}
+        judge_model = ", ".join(sorted(models)) or judge_model
     date = datetime.now(UTC).date().isoformat()
     report = out or calibration.REPORT
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(
-        calibration.render_report(cal, date, s.model_judge, s.citewise_mode), encoding="utf-8"
+        calibration.render_report(cal, date, judge_model, s.citewise_mode), encoding="utf-8"
     )
     typer.echo(
         f"{'criterion':<14} {'n':>3} {'rho judge':>9} {'rho final':>9} "
@@ -319,6 +330,51 @@ def eval_calibrate(
             f"{calibration._f(r.kappa_final):>8}"
         )
     typer.echo(f"labels: {source.upper()}  report: {report}")
+
+
+@eval_app.command("rejudge")
+def eval_rejudge(
+    out: Path = typer.Option(..., help="Where the re-judged queue goes (JSONL)."),
+    queue: Path | None = typer.Option(None, help="Label queue (default evals/datasets/)."),
+    model: str | None = typer.Option(None, help="Judge model (default MODEL_JUDGE)."),
+    mode: str | None = typer.Option(None, help="mock or live (default CITEWISE_MODE)."),
+    max_cost: float | None = typer.Option(
+        None, help="Stop LLM calls after this estimated spend (default MAX_COST_USD_PER_RUN)."
+    ),
+) -> None:
+    """Score the queue's stored pages again with the current judge and checks, so a judge
+    change can be compared with human labels on the same pages."""
+    from citewise.core.db import get_sessionmaker
+    from citewise.evals import calibration, rejudge
+    from citewise.evals.content_suite import CASES
+    from citewise.evals.harness import Sandbox, load_jsonl
+
+    _set_mode(mode)
+    s = get_settings()
+    if model:
+        s = s.model_copy(update={"model_judge": model})
+    queue_path = queue or calibration.LABEL_QUEUE
+    if not queue_path.exists():
+        typer.echo(f"No label queue at {queue_path}.", err=True)
+        raise typer.Exit(1)
+    box = Sandbox(s, max_cost=max_cost)
+    try:
+        rows = rejudge.rejudge(box, load_jsonl(queue_path), load_jsonl(CASES))
+        spent = box.budget.spent_usd
+        if not s.is_mock:
+            try:
+                box.export_calls(get_sessionmaker())
+            except Exception as exc:  # the DB is optional here, as for `eval run`
+                typer.echo(f"llm_calls not stored (database unavailable: {type(exc).__name__})")
+    finally:
+        box.close()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    typer.echo(
+        f"re-judged {len(rows)} page(s) with {s.model_judge} [{s.citewise_mode}]: "
+        f"${spent:.4f} -> {out}"
+    )
+    typer.echo(f"Next: citewise eval calibrate --queue {out} --scores-from queue")
 
 
 @exp_app.command("run")

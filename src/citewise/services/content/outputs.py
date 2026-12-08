@@ -68,6 +68,38 @@ def render_markdown(draft: dict[str, Any]) -> str:
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
+FAQ_HEADING = "Frequently asked questions"
+
+
+def parse_markdown(md: str) -> dict[str, Any]:
+    """The inverse of render_markdown: a stored page back into a DraftOut-shaped dict, so
+    pages kept only as Markdown (eval label queues) can be re-checked and re-judged."""
+    draft: dict[str, Any] = {"title": "", "summary": "", "sections": [], "faq": []}
+    summary: list[str] = []
+    target: list[str] = summary
+    in_faq = False
+    for line in md.replace("\r\n", "\n").splitlines():
+        if line.startswith("# ") and not draft["title"]:
+            draft["title"] = line[2:].strip()
+        elif line.startswith("## "):
+            heading = line[3:].strip()
+            in_faq = heading.casefold() == FAQ_HEADING.casefold()
+            if not in_faq:
+                draft["sections"].append({"heading": heading, "body": []})
+                target = draft["sections"][-1]["body"]
+        elif line.startswith("### ") and in_faq:
+            draft["faq"].append({"question": line[4:].strip(), "answer": []})
+            target = draft["faq"][-1]["answer"]
+        else:
+            target.append(line)
+    draft["summary"] = "\n".join(summary).strip()
+    for s in draft["sections"]:
+        s["body"] = "\n".join(s["body"]).strip()
+    for q in draft["faq"]:
+        q["answer"] = "\n".join(q["answer"]).strip()
+    return draft
+
+
 def export_markdown(draft: dict[str, Any], sources: dict[str, dict[str, str]]) -> str:
     """Markers -> numbered footnotes; a Sources list maps each to its KB document.
 

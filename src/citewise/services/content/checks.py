@@ -136,6 +136,27 @@ _BOILERPLATE = re.compile(
     r"at the end of the day|it'?s no secret",
     re.IGNORECASE,
 )
+# The writer's own process showing through to the reader ("not covered here", "our
+# sources", "this page does not say"). A human labeller marked every live page that did
+# this down on tone (2026-12-08); the judge did not.
+_PROCESS_LEAK = re.compile(
+    r"\bnot (?:covered|detailed|stated|specified|listed|documented)"
+    r"(?: here| in (?:our|the|these) (?:sources|passages|documents))?\b|"
+    r"\bour (?:sources|passages|documented)\b|"
+    r"\b(?:this|the) page does(?: not|n't) (?:say|cover)\b|"
+    r"\b(?:the )?(?:passages|sources|knowledge base) (?:do not|don't|does not|doesn't)\b|"
+    r"\bto be direct:",
+    re.IGNORECASE,
+)
+# Lower-case "us" only, so "the US" doesn't count as the brand speaking.
+_FIRST_PERSON = re.compile(r"\b(?:[Ww]e|[Ww]e're|[Ww]e've|[Oo]urs?|us)\b")
+_EMPTY_CELL = re.compile(r"^\s*(?:-+|\u2014|\u2013|n/?a|tbd|unknown)?\s*$", re.IGNORECASE)
+# An FAQ that restates the body: at least this many FAQ questions, and this share of
+# them, ask what a section heading already asks (term Jaccard >= FAQ_MIRROR_SIMILARITY).
+FAQ_MIRROR_MIN = 3
+FAQ_MIRROR_SHARE = 0.5
+FAQ_MIRROR_SIMILARITY = 0.5
+EMPTY_CELLS_MAX = 1  # a comparison table with more empty/"not covered" cells is one-sided
 _SPLIT = re.compile(r"(?<=[.!?])\s+(?=[\"“(\[A-Z0-9$])")
 _TRAILING_MARKERS = re.compile(r"([.!?])((?:\s*\[kb:[^\]]+\])+)")
 _MARKERS_ONLY = re.compile(r"^(?:\s*\[kb:[^\]]+\])+[.]?\s*$")
@@ -172,6 +193,10 @@ class Checks:
     word_limit: int = HARD_MAX_WORDS
     stuffing: list[str] = field(default_factory=list)
     repeated: list[str] = field(default_factory=list)  # sentences said more than once
+    process_leaks: list[str] = field(default_factory=list)  # "not covered here", ...
+    point_of_view_ok: bool = True
+    faq_mirrors: list[str] = field(default_factory=list)  # FAQ questions = a heading
+    empty_cells: int = 0  # comparison table cells left empty or "not covered"
     reading_grade: float = 0.0
     aeo: dict[str, bool] = field(default_factory=dict)
     coverage: dict[str, Any] = field(default_factory=dict)
@@ -214,6 +239,10 @@ class Checks:
             "word_limit": self.word_limit,
             "stuffing": self.stuffing,
             "repeated": self.repeated,
+            "process_leaks": self.process_leaks,
+            "point_of_view_ok": self.point_of_view_ok,
+            "faq_mirrors": self.faq_mirrors,
+            "empty_cells": self.empty_cells,
             "reading_grade": round(self.reading_grade, 1),
             "aeo": self.aeo,
             "coverage": self.coverage,
@@ -365,6 +394,47 @@ def _overlap(a: str, b: str) -> float:
     return len(ta & terms(b)) / len(ta) if ta else 0.0
 
 
+def _jaccard(a: str, b: str, ignore: set[str]) -> float:
+    ta, tb = terms(a) - ignore, terms(b) - ignore
+    return len(ta & tb) / len(ta | tb) if ta | tb else 0.0
+
+
+_TABLE_RULE = re.compile(r"^\s*\|?[\s:|-]*-{3,}[\s:|-]*\|?\s*$")
+
+
+def table_cells(body: str) -> list[str]:
+    """Body cells of every Markdown table (header row and rule excluded)."""
+    cells: list[str] = []
+    lines = body.splitlines()
+    for i, line in enumerate(lines):
+        if not line.strip().startswith("|") or _TABLE_RULE.match(line):
+            continue
+        if i + 1 < len(lines) and _TABLE_RULE.match(lines[i + 1]):
+            continue  # the header row
+        cells += [strip_markers(c) for c in line.strip().strip("|").split("|")]
+    return cells
+
+
+def table_header_rows(body: str) -> list[str]:
+    """Header rows (the line right above a table's rule line), stripped."""
+    lines = body.splitlines()
+    return [
+        lines[i - 1].strip()
+        for i, line in enumerate(lines)
+        if i > 0
+        and "|" in line
+        and _TABLE_RULE.match(line)
+        and lines[i - 1].strip().startswith("|")
+        and not _TABLE_RULE.match(lines[i - 1])
+    ]
+
+
+def has_table_with_header(body: str) -> bool:
+    """A Markdown table whose rule line follows a header row (a live page lost its header,
+    leaving the columns unlabelled)."""
+    return bool(table_header_rows(body))
+
+
 def _contains_word(phrase: str, text: str) -> bool:
     return (
         re.search(r"(?<!\w)" + re.escape(phrase.casefold()) + r"(?!\w)", text.casefold())
@@ -506,6 +576,13 @@ def run_checks(
     others = company_names(passages, [*competitors, brief.get("rival") or ""], brand_names)
     others_re = _name_regex(others)
     entity_re = _name_regex(others + brand_names)
+    # A table's header row labels columns ("| Plan | Linear | Jira |"); checked like a
+    # heading. As a sentence it named a company without a marker, so the last-resort
+    # redaction deleted it and left 6 of 12 live pages with unlabelled tables.
+    blocks = [draft.get("summary", "")]
+    blocks += [s.get("body", "") for s in draft.get("sections", [])]
+    blocks += [q.get("answer", "") for q in draft.get("faq", [])]
+    header_rows = {row for b in blocks for row in table_header_rows(b)}
     for u in us:
         text = strip_markers(u.text)
         if _INJECTION.search(text) or _CODE.search(text):
@@ -515,7 +592,7 @@ def run_checks(
             c.defamation.append(u.text)
         if _is_testimonial(u.text, passages):
             c.testimonials.append(u.text)
-        if u.is_content:
+        if u.is_content and u.text.strip() not in header_rows:
             if is_factual(u.text, entity_re):
                 problem = support_problem(u.text, passages, u.keys)
                 if problem:
@@ -568,9 +645,11 @@ def run_checks(
         first = split_sentences(strip_markers(draft.get("summary", "")))[:1]
         c.aeo["verdict_first"] = bool(first) and bool(_VERDICT.search(first[0].replace("’", "'")))
     if brief.get("format") == "comparison":
-        c.aeo["comparison_table"] = any(
-            "|" in s.get("body", "") and re.search(r"\|\s*:?-{3,}", s.get("body", ""))
+        c.aeo["comparison_table"] = any(has_table_with_header(s.get("body", "")) for s in sections)
+        c.empty_cells = sum(
+            bool(_EMPTY_CELL.match(cell) or _PROCESS_LEAK.search(cell))
             for s in sections
+            for cell in table_cells(s.get("body", ""))
         )
 
     cited = {k for u in content for k in marker_keys(u.text)}  # headings don't count
@@ -609,6 +688,12 @@ def run_checks(
         issues["coverage"].append(f"Keyword stuffing: {', '.join(c.stuffing[:3])}")
     if c.coverage["required_facts_missing"]:
         coverage_score = min(coverage_score, 2)  # a correction page that doesn't correct
+    if c.empty_cells > EMPTY_CELLS_MAX:
+        coverage_score = min(coverage_score, 3)
+        issues["coverage"].append(
+            f"One-sided comparison: {c.empty_cells} table cells are empty or 'not covered'. "
+            "Compare only on points the passages state for both sides."
+        )
     caps["coverage"] = coverage_score
     issues["coverage"] += [
         f"State the correct fact: {f}" for f in c.coverage["required_facts_missing"]
@@ -627,6 +712,19 @@ def run_checks(
         issues["tone"].append(
             f"Reading grade {c.reading_grade:.1f} is above the target {target_grade:g}"
         )
+    c.process_leaks = list(dict.fromkeys(m.group(0) for m in _PROCESS_LEAK.finditer(body)))
+    if c.process_leaks:
+        caps["tone"] = min(caps["tone"], 3)
+        issues["tone"].append(
+            "Talks about the writer's sources instead of the reader's question; leave out "
+            f"what isn't known instead: {', '.join(repr(x) for x in c.process_leaks[:3])}"
+        )
+    c.point_of_view_ok = not voice.get("first_person") or bool(
+        _FIRST_PERSON.search(strip_markers(body))
+    )
+    if not c.point_of_view_ok:
+        caps["tone"] = min(caps["tone"], 4)
+        issues["tone"].append("The voice speaks as the brand ('we'); the page never does")
     # Rubric anchors: 5 = all structure checks pass; 3 = one lapse; worse below that.
     caps["aeo_structure"] = AEO_CAP_BY_FAILURES.get(sum(not ok for ok in c.aeo.values()), 1)
     issues["aeo_structure"] += [
@@ -648,6 +746,23 @@ def run_checks(
         issues["originality"] += [f"Repeated sentence, keep one: {s[:160]}" for s in c.repeated]
         if _BOILERPLATE.search(body):
             issues["originality"].append("Remove boilerplate phrases")
+    # One FAQ entry per heading is good AEO practice; an FAQ that restates most of the
+    # body is padding (a human labeller scored those pages 3 on originality).
+    headings = [s.get("heading", "") for s in sections]
+    c.faq_mirrors = [
+        q.get("question", "")
+        for q in faq
+        if any(
+            _jaccard(q.get("question", ""), h, brand_terms) >= FAQ_MIRROR_SIMILARITY
+            for h in headings
+        )
+    ]
+    if len(c.faq_mirrors) >= FAQ_MIRROR_MIN and len(c.faq_mirrors) >= FAQ_MIRROR_SHARE * len(faq):
+        caps["originality"] = min(caps["originality"], 3)
+        issues["originality"].append(
+            f"The FAQ restates {len(c.faq_mirrors)} of the body's headings; ask what the "
+            "body doesn't answer, or drop those entries"
+        )
     c.caps, c.issues = caps, issues
     return c
 
