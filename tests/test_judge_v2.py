@@ -292,3 +292,31 @@ def test_comparison_briefs_also_search_the_brands_own_side(
     from citewise.services.content.pipeline import without_rival
 
     assert without_rival(query, rival) == own
+
+
+def test_redaction_removes_a_table_it_emptied() -> None:
+    body = "Prices per user:\n\n| Plan | Price |\n|---|---|\n| Pro | $99 per user [kb:pricing#0] |"
+    draft = {"title": "t", "summary": "s", "sections": [{"heading": "h", "body": body}], "faq": []}
+    c = _run([{"heading": "h", "body": body}])
+    assert c.unsupported  # $99 is not in the passage
+    out = chk.redact(draft, c)["sections"][0]["body"]
+    assert "|" not in out and out.startswith("Prices per user:")
+
+
+def test_the_judges_originality_counts_only_for_generic_filler() -> None:
+    from citewise.services.content.pipeline import score
+
+    clean = _run(HEADINGS, _faq("Can I import from Jira?", "Is there a trial?", "Who is it for?"))
+    assert clean.caps["originality"] == 5
+
+    def judge(orig: int) -> dict[str, dict[str, Any]]:
+        out = {c: {"judge": 5, "judge_issues": [], "rationale": ""} for c in chk.CRITERIA}
+        out["originality"] = {"judge": orig, "judge_issues": ["repeated"], "rationale": ""}
+        return out
+
+    assert score(judge(3), clean)["criteria"]["originality"]["score"] == 5  # advisory
+    assert score(judge(2), clean)["criteria"]["originality"]["score"] == 2  # filler counts
+    mirrored = _run(
+        HEADINGS, _faq("How much does Linear cost?", "Is Linear free?", "What does Basic include?")
+    )
+    assert score(judge(5), mirrored)["criteria"]["originality"]["score"] == 3  # checks still cap

@@ -767,6 +767,31 @@ def run_checks(
     return c
 
 
+def _drop_empty_tables(lines: list[str]) -> list[str]:
+    """Remove a table whose every body row was redacted: a header and rule alone render
+    as an empty table (a live page showed one, followed by "as listed above")."""
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        is_header = (
+            lines[i].strip().startswith("|")
+            and not _TABLE_RULE.match(lines[i])
+            and i + 1 < len(lines)
+            and "|" in lines[i + 1]
+            and bool(_TABLE_RULE.match(lines[i + 1]))
+        )
+        if is_header:
+            j = i + 2
+            while j < len(lines) and lines[j].strip().startswith("|"):
+                j += 1
+            if j == i + 2:  # no body rows left
+                i = j
+                continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
 def redact(draft: dict[str, Any], checks: Checks, *, fallback_title: str = "") -> dict[str, Any]:
     """Last resort after the revision loops: drop every unit a guardrail rejected. An
     offending heading takes its section with it; an offending title is replaced."""
@@ -788,7 +813,7 @@ def redact(draft: dict[str, Any], checks: Checks, *, fallback_title: str = "") -
             kept = [s for s in _split_line(line) if s not in bad]
             if kept:
                 kept_lines.append((m.group(1) if m else "") + " ".join(kept))
-        return "\n".join(kept_lines).strip()
+        return "\n".join(_drop_empty_tables(kept_lines)).strip()
 
     title = draft.get("title", "")
     out = {**draft, "title": fallback_title if title in bad else title,
