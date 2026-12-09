@@ -4,6 +4,24 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
 
 ## [Unreleased]
 
+### Changed (content judge v2, 2026-12-08, from human labels)
+- New deterministic caps from labelling 12 live pages:
+  - tone ≤ 3 when the writer's process shows ("not covered here", "our sources");
+  - tone ≤ 4 when `voice.md` says "we" and the page never does;
+  - originality ≤ 3 when the FAQ re-asks most of the body's headings;
+  - coverage ≤ 3 when a comparison table leaves 2+ cells empty or "not covered".
+- `comparison_table` AEO check now needs a header row.
+- Rubric v2 (`evals/rubrics/content.yaml`) states the same rules as anchors. The judge stays `claude-haiku-5-5`; Sonnet was no better (`evals/reports/judge_v2.md`).
+- Mock eval baseline: content quality 76.2 -> 73.8, first draft 77.0 -> 76.2.
+
+### Added
+- `citewise eval rejudge`: re-score a label queue's stored pages with the current judge and checks. `eval calibrate --scores-from queue` compares the result with human labels.
+- Sourced competitor facts: `data/kb/linear/jira.md`, `data/kb/taskflow/asana.md`, `data/kb/stridelab/hoka.md`.
+- `evals/datasets/human_labels.jsonl` (12 pages) and `evals/reports/judge_v2.md`.
+
+### Fixed
+- Redaction deleted table header rows that named a company (checked as unmarked claims), leaving 6 of 12 live pages with unlabelled tables. Header rows are now checked like headings.
+
 ### Fixed (content checks, 2026-12-03, from labelling a page by hand)
 - Any repeated sentence of 4+ words now caps originality at 3 and tells the revise step which sentence to cut. The old rule fired only when more than 15% of sentences repeated, so one sentence said twice in a section passed.
 - Correction pages (FactCheck `fact_fix`) get a new AEO check, `verdict_first`: the summary's first sentence must say the claim is wrong ("No, ...", "That's not true", "did not", "still") before giving the correct fact. The draft (v1, v2) and revise prompts now state the rule.
