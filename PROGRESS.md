@@ -744,9 +744,12 @@ Maxx labelled all 12 live pages (`evals/datasets/human_labels.jsonl`, filled in 
 
 Quality is not comparable across rows: the checks got stricter between the first row and the others. One earlier v2 attempt was stopped by Claude Code for low memory partway through; its spend wasn't recorded.
 
-**Known gaps:**
-- The judge gives originality 3 to all 12 v3 pages, so none passes overall. On most of them no deterministic check fired, so this is the judge's call. Labelling the v3 pages (`evals/datasets/label_queue.live_v3.jsonl`, held out: the checks were built from the first batch) will show whether it's right.
+**Second labelled batch (held out, 9 v3 pages):** pass/fail agreement 76% as shipped. Originality was the outlier (4/9): Haiku scored every page 3 for repetition. The judge's originality is now advisory at 3+, and the repetition checks own it. Held-out agreement rose to 87% (originality 8/9). Maxx's notes also found redaction leaving an empty table; fixed. Details: `evals/reports/judge_v2.md`.
+
+**Known gaps (updated):**
+- The pipeline is still stricter than the human: it passes 2 of the 5 held-out pages the human passed (factuality 4 vs 5, structure).
+- Earlier note: the judge gave originality 3 to all 12 v3 pages, so none passes overall. On most of them no deterministic check fired, so this is the judge's call. Labelling the v3 pages (`evals/datasets/label_queue.live_v3.jsonl`, held out: the checks were built from the first batch) will show whether it's right.
 - The checks were designed from the same 12 labels they were scored on.
 - Jira prices depend on team size; the KB states the page's assumption (300 users, monthly).
 
-**Maxx can do (optional):** label the v3 pages with the worksheet, then `citewise eval calibrate --queue evals/datasets/label_queue.live_v3.jsonl`.
+**Done:** Maxx labelled 9 of the 12 v3 pages (comparison pages 002, 006, 009 skipped).

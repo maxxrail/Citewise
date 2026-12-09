@@ -12,14 +12,18 @@ All notable changes to Citewise are documented here. Format: [Keep a Changelog](
   - coverage ≤ 3 when a comparison table leaves 2+ cells empty or "not covered".
 - `comparison_table` AEO check now needs a header row.
 - Rubric v2 (`evals/rubrics/content.yaml`) states the same rules as anchors. The judge stays `claude-haiku-5-5`; Sonnet was no better (`evals/reports/judge_v2.md`).
+- Rubric v3: restating the main answer is emphasis, not padding; a supporting detail in four or more places is.
+- The judge's originality score is advisory at 3 and above; the repetition checks own it (held-out agreement on originality 4/9 -> 8/9; overall pass/fail 78% -> 87%).
+- Comparison briefs also search the brand's own side; draft and revise prompts state the new rules.
 - Mock eval baseline: content quality 76.2 -> 73.8, first draft 77.0 -> 76.2.
 
 ### Added
 - `citewise eval rejudge`: re-score a label queue's stored pages with the current judge and checks. `eval calibrate --scores-from queue` compares the result with human labels.
 - Sourced competitor facts: `data/kb/linear/jira.md`, `data/kb/taskflow/asana.md`, `data/kb/stridelab/hoka.md`.
-- `evals/datasets/human_labels.jsonl` (12 pages) and `evals/reports/judge_v2.md`.
+- `evals/datasets/human_labels.jsonl` (12 + 9 pages) and `evals/reports/judge_v2.md`.
 
 ### Fixed
+- Redaction left an empty table (header only) when it removed every row; it now removes the table.
 - Redaction deleted table header rows that named a company (checked as unmarked claims), leaving 6 of 12 live pages with unlabelled tables. Header rows are now checked like headings.
 
 ### Fixed (content checks, 2026-12-03, from labelling a page by hand)
