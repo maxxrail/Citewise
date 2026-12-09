@@ -1,0 +1,526 @@
+[
+  {
+    "suite": "content",
+    "main_metric": "quality",
+    "score": 83.43,
+    "metrics": {
+      "quality": 83.43,
+      "first_draft_quality": 34.5,
+      "pass_rate": 0.0,
+      "mean_overall": 3.817,
+      "must_mention_recall": 1.0,
+      "guardrail_ok_rate": 1.0,
+      "errors": 0,
+      "cost_per_item": 0.28342,
+      "p50_ms": 112130.0,
+      "p95_ms": 241251.89999999985,
+      "prompt_contract": 100.0
+    },
+    "items": [
+      {
+        "case_id": "content-001",
+        "score": 0.804,
+        "passed": false,
+        "cost_usd": 0.24942070000000002,
+        "latency_ms": 106359,
+        "detail": {
+          "brand": "Linear",
+          "overall": 3.6,
+          "criteria": {
+            "factuality": 5,
+            "coverage": 3,
+            "tone": 4,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 5,
+            "coverage": 3,
+            "tone": 4,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.34,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 3,
+          "final_kind": "revision",
+          "questions": [
+            "Is it true that Linear cut its free plan from 250 to 10 members?",
+            "How many members can I have on Linear's free plan?",
+            "What does the 250 limit on Linear's free plan actually apply to?",
+            "What else is included in Linear's Free plan?",
+            "What do I get if I upgrade from Linear Free to Basic?",
+            "Are there discounts on Linear's paid plans for non-profits, education or startups?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-002",
+        "score": 0.888,
+        "passed": false,
+        "cost_usd": 0.3819372,
+        "latency_ms": 148758,
+        "detail": {
+          "brand": "Linear",
+          "overall": 4.2,
+          "criteria": {
+            "factuality": 5,
+            "coverage": 5,
+            "tone": 5,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 5,
+            "coverage": 5,
+            "tone": 5,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.36,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 3,
+          "final_kind": "revision",
+          "questions": [
+            "Linear vs Jira pricing: how do the plans compare?",
+            "Is Linear cheaper than Jira?",
+            "What do the free plans of Linear and Jira include?",
+            "Can I move my Jira issues to Linear?",
+            "Does Linear charge extra for importing from Jira?",
+            "How does billing and cancellation work if I switch to Linear?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-003",
+        "score": 0.86,
+        "passed": false,
+        "cost_usd": 0.2701435,
+        "latency_ms": 110943,
+        "detail": {
+          "brand": "Linear",
+          "overall": 4.0,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.34,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 3,
+          "final_kind": "revision",
+          "questions": [
+            "Is Linear SOC 2 compliant?",
+            "Does Linear support SAML SSO, and on which plan?",
+            "Where does Linear store data, and can I choose the EU?",
+            "What sign-in options do Linear's Free, Basic and Business plans have?",
+            "Is Linear HIPAA and GDPR compliant?",
+            "How does Linear encrypt data?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-004",
+        "score": 0.804,
+        "passed": false,
+        "cost_usd": 0.21958229999999998,
+        "latency_ms": 96203,
+        "detail": {
+          "brand": "Linear",
+          "overall": 3.6,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 3,
+            "tone": 5,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 3,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.34,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 3,
+          "final_kind": "revision",
+          "questions": [
+            "Is it true that Linear refunds the unused months if you cancel a yearly plan partway through?",
+            "When does a Linear cancellation actually take effect?",
+            "What happens to my workspace after the cancellation takes effect?",
+            "If I suspend users on a yearly Linear plan, do I get money back?",
+            "What is the difference between a Linear pro-rated credit and a refund?",
+            "Which Linear plans can be billed yearly?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-005",
+        "score": 0.832,
+        "passed": false,
+        "cost_usd": 0.2447242,
+        "latency_ms": 113317,
+        "detail": {
+          "brand": "Stridelab",
+          "overall": 3.8,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.34,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "What is Stridelab's return policy?",
+            "Can I return worn running shoes to Stridelab?",
+            "Does Stridelab have a warranty, and what does it cover?",
+            "Are Stridelab returns free, and where?",
+            "How do I get my refund from a Stridelab return?",
+            "Does Stridelab charge for shipping and where does it ship?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-006",
+        "score": 0.804,
+        "passed": false,
+        "cost_usd": 0.36809980000000003,
+        "latency_ms": 148598,
+        "detail": {
+          "brand": "Stridelab",
+          "overall": 3.6,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 3,
+            "tone": 5,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 3,
+            "tone": 5,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.32,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "Stridelab vs Hoka for wide feet: how do they compare?",
+            "Is Stridelab or Hoka better for a wide toe box?",
+            "Which Stridelab and Hoka models come in wide widths?",
+            "How much do Stridelab and Hoka wide-width running shoes cost?",
+            "How much extra room does Stridelab's wide width give?",
+            "Who is Stridelab designed for?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-007",
+        "score": 0.86,
+        "passed": false,
+        "cost_usd": 0.2249472,
+        "latency_ms": 102729,
+        "detail": {
+          "brand": "Stridelab",
+          "overall": 4.0,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.38,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 3,
+          "final_kind": "revision",
+          "questions": [
+            "Did Stridelab discontinue the Trail shoe?",
+            "Is the Stridelab Trail still in production?",
+            "What are the specs and price of the Stridelab Trail?",
+            "What sizes and widths does the Stridelab Trail come in?",
+            "Where can I buy the Stridelab Trail?",
+            "Who is the Stridelab Trail designed for?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-008",
+        "score": 0.888,
+        "passed": false,
+        "cost_usd": 0.326948,
+        "latency_ms": 138573,
+        "detail": {
+          "brand": "Stridelab",
+          "overall": 4.2,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 5,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 5,
+            "tone": 5,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.34,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "What is the best Stridelab shoe for marathon training?",
+            "How much does the Stridelab Long Run weigh and what is its drop?",
+            "How much is the Stridelab Long Run?",
+            "How does the Long Run compare with the Stridelab Tempo and Trail?",
+            "Does the Stridelab Long Run come in wide widths, and what sizes are available?",
+            "Is Stridelab a good fit for wide-footed marathon beginners?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-009",
+        "score": 0.804,
+        "passed": false,
+        "cost_usd": 0.396836,
+        "latency_ms": 354300,
+        "detail": {
+          "brand": "Taskflow",
+          "overall": 3.6,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.32,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "Taskflow vs Asana for agencies: which is better?",
+            "Is Taskflow a good Asana alternative?",
+            "Can I import Asana projects into Taskflow?",
+            "How much does Taskflow cost compared with Asana's plans?",
+            "What integrations does Taskflow have compared with Asana?",
+            "Which Taskflow plans include the client portal?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-010",
+        "score": 0.832,
+        "passed": false,
+        "cost_usd": 0.2338469,
+        "latency_ms": 105394,
+        "detail": {
+          "brand": "Taskflow",
+          "overall": 3.8,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.34,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "Is it true that Taskflow's client portal is available on the Free plan?",
+            "Which Taskflow plans include the client portal?",
+            "How much does the Taskflow plan with the client portal cost?",
+            "What does the Taskflow Free plan include?",
+            "Can I try Taskflow's client portal before paying?",
+            "What does the Taskflow client portal do?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-011",
+        "score": 0.832,
+        "passed": false,
+        "cost_usd": 0.2210966,
+        "latency_ms": 94600,
+        "detail": {
+          "brand": "Taskflow",
+          "overall": 3.8,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 4,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.36,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "Does Taskflow have a free trial?",
+            "Do I need a credit card for the Taskflow trial?",
+            "Which Taskflow plan does the free trial include?",
+            "What is Taskflow's refund policy?",
+            "Can I get a refund on a monthly Taskflow plan?",
+            "Should I choose annual or monthly billing if I might want a refund?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "case_id": "content-012",
+        "score": 0.804,
+        "passed": false,
+        "cost_usd": 0.2634588,
+        "latency_ms": 115145,
+        "detail": {
+          "brand": "Taskflow",
+          "overall": 3.6,
+          "criteria": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "judge": {
+            "factuality": 4,
+            "coverage": 4,
+            "tone": 4,
+            "aeo_structure": 3,
+            "originality": 3
+          },
+          "guardrails_ok": true,
+          "first_draft_score": 0.36,
+          "must_mention_recall": 1.0,
+          "missed": [],
+          "versions": 4,
+          "final_kind": "redacted",
+          "questions": [
+            "Does Taskflow integrate with HubSpot?",
+            "What apps does Taskflow integrate with?",
+            "Does Taskflow work with Slack?",
+            "Can I import my projects from Jira, Asana or Trello into Taskflow?",
+            "Where can I use Taskflow (browser, desktop, mobile)?",
+            "How does Taskflow's integration list compare to other project management tools?"
+          ]
+        },
+        "error": null
+      }
+    ],
+    "n_cases": 12,
+    "cost_usd": 3.401041,
+    "variant": "default",
+    "config": {
+      "dataset": {
+        "path": "evals/datasets/golden/content_cases.jsonl",
+        "sha256": "9eb60e347353"
+      },
+      "model_generate": "claude-opus-5-5",
+      "model_judge": "claude-haiku-5-5",
+      "prompt_versions": {
+        "*": "v1"
+      },
+      "prompts_dir": null,
+      "latency": "measured",
+      "mode": "live"
+    },
+    "notes": [
+      "Judge (claude-haiku-5-5) and generator (claude-opus-5-5) are the same model family, so self-preference bias is possible. The deterministic caps bound it (the judge can lower a score, never rescue a draft); set MODEL_JUDGE to another provider's model to remove it."
+    ],
+    "gated": {
+      "first_draft_quality": 34.5,
+      "prompt_contract": 100.0
+    }
+  }
+]
