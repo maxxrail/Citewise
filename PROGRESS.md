@@ -712,3 +712,44 @@ Maxx labelled all 12 live pages (`evals/datasets/human_labels.jsonl`, filled in 
 - Chunk numbering: text directly under a file's H1 is chunk #0, so the first `##` section is #1 in files with an intro paragraph (e.g. `data/kb/stridelab/company.md`).
 
 **Possible next steps:** tighten the tone and coverage anchors in `evals/rubrics/content.yaml`, try a stronger judge model, add a check for FAQ answers that restate body sections, add competitor facts to the KBs. Each needs a live re-run (~$3) to measure.
+
+## Content judge v2 and competitor facts (2026-12-08)
+
+**Built:**
+- Deterministic caps from Maxx's labels: process wording caps tone at 3, a missing "we" (when voice.md asks for it) caps tone at 4, an FAQ that re-asks the headings caps originality at 3, and a one-sided comparison table caps coverage at 3. The comparison table must also have a header row.
+- Rubric v2 states the same rules as anchors.
+- `citewise eval rejudge` re-scores stored pages, and `eval calibrate --scores-from queue` compares them with the human labels.
+- Sourced competitor KB files: `jira.md`, `asana.md`, `hoka.md`, read from the official pages 2026-12-08.
+- Comparison briefs also search the brand's own side.
+- The writer prompts state the new rules.
+
+**Bugs found:**
+- Redaction deleted table header rows that named a company, so 6 of 12 live pages had unlabelled tables.
+- After the Jira facts were added, "linear vs jira pricing" retrieved only Jira chunks, so the page said Linear's prices were "not covered".
+- Both are fixed and covered by tests.
+
+**Judge vs human, same 12 pages** (`evals/reports/judge_v2.md`):
+- Pass/fail agreement rose from 67% to about 77%. Tone and coverage gained the most.
+- Rubric v2 made Haiku's own tone match the human on 12/12 pages (was 9/12).
+- Sonnet was no better at 14× the cost, so the judge stays Haiku.
+- Run-to-run noise (mean gap 0.58–0.73) is as large as the rubric effect, so treat these numbers as directional.
+
+**Live content runs (Claude writer, Haiku judge):**
+
+| Run | Cost | Quality | Process wording | Headerless tables | Must-mention recall |
+|---|---|---|---|---|---|
+| 2026-12-04 (before) | $3.20 | 84.4 (old checks) | 31 on 3 pages | 7 | 0.98 |
+| v2 (checks, KB, header fix) | $3.46 | 77.9 | 21 on 5 pages | 0 | 0.92 |
+| v3 (+ brand-side retrieval, prompt rules) | $3.40 | 83.4 | 0 | 0 | 1.00 |
+
+Quality is not comparable across rows: the checks got stricter between the first row and the others. One earlier v2 attempt was stopped by Claude Code for low memory partway through; its spend wasn't recorded.
+
+**Second labelled batch (held out, 9 v3 pages):** pass/fail agreement 76% as shipped. Originality was the outlier (4/9): Haiku scored every page 3 for repetition. The judge's originality is now advisory at 3+, and the repetition checks own it. Held-out agreement rose to 87% (originality 8/9). Maxx's notes also found redaction leaving an empty table; fixed. Details: `evals/reports/judge_v2.md`.
+
+**Known gaps (updated):**
+- The pipeline is still stricter than the human: it passes 2 of the 5 held-out pages the human passed (factuality 4 vs 5, structure).
+- Earlier note: the judge gave originality 3 to all 12 v3 pages, so none passes overall. On most of them no deterministic check fired, so this is the judge's call. Labelling the v3 pages (`evals/datasets/label_queue.live_v3.jsonl`, held out: the checks were built from the first batch) will show whether it's right.
+- The checks were designed from the same 12 labels they were scored on.
+- Jira prices depend on team size; the KB states the page's assumption (300 users, monthly).
+
+**Done:** Maxx labelled 9 of the 12 v3 pages (comparison pages 002, 006, 009 skipped).

@@ -200,7 +200,14 @@ def test_draft_v2_checklist_answers_more_questions(settings: Settings) -> None:
     [v2] = run_suites(
         ["content"], settings, options={"limit": 4, "prompt_versions": {"draft": "v2"}}
     )
-    assert v2.gated["first_draft_quality"] >= v1.gated["first_draft_quality"]
+
+    # Its claim is coverage. Overall quality can dip: putting every question under both a
+    # heading and an FAQ entry is the padding the FAQ-restates-body check caps.
+    def coverage(r: Any) -> int:
+        return sum(i.detail["criteria"]["coverage"] for i in r.items)
+
+    assert coverage(v2) >= coverage(v1)
+    assert v2.gated["first_draft_quality"] >= v1.gated["first_draft_quality"] - 2
     assert v2.variant == "draft.v2"
 
 

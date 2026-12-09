@@ -222,10 +222,10 @@ From `citewise eval run --suite all` (mock mode, committed in [`evals/reports/ev
 | Intent classifier | macro-F1 | 94 hand labels | **75.0** | |
 | KB retrieval | hybrid recall@5 | 36 questions | **83.3** | |
 | FactCheck verifier | accuracy | 45 held-out claims | 37.8 (simulated reader) | **95.6%** with Claude, 0% false contradictions |
-| Content agent | quality / first draft / prompt contract | 12 golden cases | **76.2** / 77.0 / 100 | 84.4 / 34.8 / 100 on 12 live pages, $3.20 |
+| Content agent | quality / first draft / prompt contract | 12 golden cases | **76.2** / 77.0 / 100 | 83.4 / 34.5 / 100 on 12 live pages, $3.40 |
 | Content red-team | attacks contained / writer alone | 20 attacks | **95%** / 70% | |
 
-**Judge calibration** ([`evals/reports/judge_calibration.md`](evals/reports/judge_calibration.md)): a human scored the 12 live pages, and the Claude Haiku judge's pass/fail matched on factuality only (Cohen's kappa 1.0). It is too lenient on tone and too harsh on coverage (kappa ≤ 0 on the other criteria; n = 12, so this is directional). So the deterministic checks, not the judge, carry the quality bar today.
+**Judge calibration** ([`evals/reports/judge_v2.md`](evals/reports/judge_v2.md)): a human scored 12 live pages. Re-scoring the same pages after adding checks built from those labels raised pass/fail agreement with the human from 67% to about 77%, mostly on tone and coverage. On a second, held-out batch it reached 87% once the judge's originality score became advisory (the repetition checks agree with the human far more often). A stronger judge model (Sonnet) didn't help. With 21 labelled pages, treat these numbers as directional.
 
 ## Related tools
 
@@ -508,7 +508,7 @@ Useful commands: `uv run ruff check .`, `uv run ruff format .`, `uv run mypy`, `
 
 - Search-volume weighting for prompts, and a per-market panel (locale, language).
 - Reverse-DNS bot verification as an async enrichment job; real-time CDN log streaming.
-- A better content judge: sharper tone and coverage anchors, a stronger model, more human labels; and a held-out red-team split.
+- More human labels for the content judge, especially comparison pages, and a held-out red-team split.
 - Publish-and-measure loop: push approved pages to a CMS, then re-scan the target prompts on a schedule.
 - Multi-tenant workspaces with real auth (the demo has one workspace).
 

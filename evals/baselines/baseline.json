@@ -1,13 +1,13 @@
 {
   "note": "Mock-mode baselines for the CI gate (citewise eval run --write-baseline). A suite fails CI if any gated metric drops more than 2 points.",
-  "updated": "2026-12-04",
-  "git_sha": "c672ddb",
+  "updated": "2026-12-09",
+  "git_sha": "5389f6c",
   "suites": {
     "content": {
       "main_metric": "quality",
-      "score": 76.15,
+      "score": 75.1,
       "gated": {
-        "first_draft_quality": 77.0,
+        "first_draft_quality": 76.5,
         "prompt_contract": 100.0
       },
       "n_cases": 12,

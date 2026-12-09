@@ -114,17 +114,17 @@ def test_ingest_is_idempotent_and_replaces_changed_docs(db: Session, settings: S
     embedder = get_embedder(settings=settings, session_factory=lambda: db)  # type: ignore[arg-type]
     first = ingest(db, brand, docs, embedder)
     n_chunks = db.scalar(select(func.count()).select_from(KBChunk))
-    assert first.docs_added == 5 and first.chunks == n_chunks and n_chunks >= 5
+    assert first.docs_added == 6 and first.chunks == n_chunks and n_chunks >= 6
     keys = set(db.scalars(select(KBChunk.chunk_key)))
     assert "offerings#0" in keys and all("#" in k for k in keys)
 
     again = ingest(db, brand, docs, embedder)
-    assert (again.docs_added, again.docs_updated, again.docs_unchanged) == (0, 0, 5)
+    assert (again.docs_added, again.docs_updated, again.docs_unchanged) == (0, 0, 6)
 
     docs[0].text += "\n\nNew paragraph about the team."
     changed = ingest(db, brand, docs, embedder)
     assert changed.docs_updated == 1
-    assert db.scalar(select(func.count()).select_from(KBDoc)) == 5  # updated, not duplicated
+    assert db.scalar(select(func.count()).select_from(KBDoc)) == 6  # updated, not duplicated
 
 
 # ---------------------------------------------------------------- retrieval

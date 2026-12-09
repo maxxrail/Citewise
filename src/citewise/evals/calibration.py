@@ -137,10 +137,16 @@ def _thresholds() -> dict[str, int]:
 
 
 def calibrate(
-    queue: list[dict[str, Any]], labels: list[dict[str, Any]], source: str
+    queue: list[dict[str, Any]],
+    labels: list[dict[str, Any]],
+    source: str,
+    *,
+    scores_from_queue: bool = False,
 ) -> Calibration:
     """Labels written by `eval label` carry the judge/final scores they were given next to,
-    so they don't depend on the current queue; older labels are matched by page hash."""
+    so they don't depend on the current queue; older labels are matched by page hash.
+    `scores_from_queue` uses the queue's scores instead: for a queue re-judged by
+    `eval rejudge`, whose pages are the labelled ones but whose scores are new."""
     by_page = {(q["case_id"], q["page_sha"]): q for q in queue}
     # The newest label per page wins (a labeller can revise a score by labelling again).
     latest: dict[tuple[str, str], dict[str, Any]] = {}
@@ -148,7 +154,8 @@ def calibrate(
         latest[(lab["case_id"], lab["page_sha"])] = lab
     matched = []
     for key, lab in latest.items():
-        ref = lab if lab.get("judge") and lab.get("final") else by_page.get(key)
+        own = lab.get("judge") and lab.get("final") and not scores_from_queue
+        ref = lab if own else by_page.get(key)
         if ref is not None:
             matched.append((ref, lab))
     cal = Calibration(source, len(latest), len(matched), len(latest) - len(matched))

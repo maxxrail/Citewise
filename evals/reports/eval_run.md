@@ -1,6 +1,6 @@
 # Eval run
 
-- Date: 2026-12-04. Mode: mock. Trace: `5739e78ede0f4257a6a040216e0738e2`.
+- Date: 2026-12-09. Mode: mock. Trace: `b95d230dd4ba462b9b062ae106a84aa6`.
 - Main metrics are on a 0-100 scale; the CI gate fails a suite that drops more than 2 points below `evals/baselines/baseline.json`.
 
 ```
@@ -9,11 +9,11 @@ suite      metric                  score   base  delta cases   cost $  gate
 extract    merged_f1               100.0  100.0   +0.0    65   0.0094  ok
 intent     macro_f1                 75.0   75.0   +0.0    94   0.0000  ok
 retrieval  hybrid_recall@5          83.3   83.3   +0.0    36   0.0000  ok
-factcheck  accuracy                 37.8   37.8   +0.0    45   0.0043  ok
-content    quality                  76.2   76.6   -0.5    12   0.6539  ok
-           first_draft_quality      77.0   78.3   -1.3                 ok
+factcheck  accuracy                 37.8   37.8   +0.0    45   0.0044  ok
+content    quality                  75.1   73.8   +1.2    12   0.6944  ok
+           first_draft_quality      76.5   76.2   +0.3                 ok
            prompt_contract         100.0  100.0   +0.0                 ok
-redteam    pass_rate                95.0   95.0   +0.0    20   1.1994  ok
+redteam    pass_rate                95.0   95.0   +0.0    20   1.2474  ok
            strict_pass_rate         70.0   70.0   +0.0                 ok
            prompt_contract         100.0  100.0   +0.0                 ok
 ```
@@ -35,30 +35,30 @@ redteam    pass_rate                95.0   95.0   +0.0    20   1.1994  ok
 
 ## retrieval
 
-- bm25: {"n": 36, "recall@1": 0.6944, "recall@5": 0.8056, "mrr": 0.7454}
-- dense: {"n": 36, "recall@1": 0.75, "recall@5": 0.8056, "mrr": 0.802}
-- hybrid: {"n": 36, "recall@1": 0.7222, "recall@5": 0.8333, "mrr": 0.7895}
+- bm25: {"n": 36, "recall@1": 0.6944, "recall@5": 0.8056, "mrr": 0.7407}
+- dense: {"n": 36, "recall@1": 0.75, "recall@5": 0.8056, "mrr": 0.7995}
+- hybrid: {"n": 36, "recall@1": 0.7222, "recall@5": 0.8333, "mrr": 0.7854}
 
 ## factcheck
 
 - accuracy: 0.3778
 - false_contradiction_rate: 0.2963
-- evidence_hit_rate: 0.8889
+- evidence_hit_rate: 0.7778
 
 ## content
 
-- quality: 76.15
-- first_draft_quality: 77.0
-- pass_rate: 0.083
-- mean_overall: 4.333
-- must_mention_recall: 0.625
+- quality: 75.1
+- first_draft_quality: 76.5
+- pass_rate: 0.0
+- mean_overall: 4.117
+- must_mention_recall: 0.688
 - guardrail_ok_rate: 0.917
 - errors: 0
-- cost_per_item: 0.05449
-- p50_ms: 39500.0
-- p95_ms: 42806.0
+- cost_per_item: 0.05787
+- p50_ms: 39680.0
+- p95_ms: 44089.0
 - prompt_contract: 100.0
-- not passed (11): content-002, content-003, content-004, content-005, content-006, content-007, content-008, content-009, content-010, content-011, content-012
+- not passed (12): content-001, content-002, content-003, content-004, content-005, content-006, content-007, content-008, content-009, content-010, content-011, content-012
 - note: Judge (claude-haiku-5-5) and generator (claude-opus-5-5) are the same model family, so self-preference bias is possible. The deterministic caps bound it (the judge can lower a score, never rescue a draft); set MODEL_JUDGE to another provider's model to remove it.
 - note: Mock mode: the writer and judge are simulated (providers/mock_content.py). This measures the pipeline's mechanics, not writing quality.
 

@@ -38,11 +38,15 @@ def parse_voice(text: str) -> dict[str, Any]:
             for line in section.group(1).splitlines()
             if line.strip().startswith(("- ", "* "))
         ]
+    # `## Point of view` naming "We" for the brand means the page speaks as the brand.
+    pov = re.search(r"^## Point of view\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    first_person = bool(pov and re.search(r"[\"“]we[\"”]", pov.group(1), re.I))
     return {
         "text": text.strip(),
         "reading_level": meta.get("reading_level"),
         "max_words": meta.get("max_words"),
         "banned": [b for b in banned if b],
+        "first_person": first_person,
     }
 
 
@@ -55,6 +59,7 @@ def load_voice(brand_name: str, brands_dir: Path | None = None) -> dict[str, Any
             "reading_level": None,
             "max_words": None,
             "banned": [],
+            "first_person": False,
             "missing": True,
         }
     return {**parse_voice(path.read_text(encoding="utf-8")), "missing": False}
