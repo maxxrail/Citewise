@@ -1,6 +1,6 @@
 # Eval run
 
-- Date: 2026-12-09. Mode: mock. Trace: `610571f14d12465498b3dc169f04a02c`.
+- Date: 2026-12-09. Mode: mock. Trace: `b95d230dd4ba462b9b062ae106a84aa6`.
 - Main metrics are on a 0-100 scale; the CI gate fails a suite that drops more than 2 points below `evals/baselines/baseline.json`.
 
 ```
@@ -10,10 +10,10 @@ extract    merged_f1               100.0  100.0   +0.0    65   0.0094  ok
 intent     macro_f1                 75.0   75.0   +0.0    94   0.0000  ok
 retrieval  hybrid_recall@5          83.3   83.3   +0.0    36   0.0000  ok
 factcheck  accuracy                 37.8   37.8   +0.0    45   0.0044  ok
-content    quality                  73.8   76.2   -2.3    12   0.6713  FAIL
-           first_draft_quality      76.2   77.0   -0.8                 ok
+content    quality                  75.1   73.8   +1.2    12   0.6944  ok
+           first_draft_quality      76.5   76.2   +0.3                 ok
            prompt_contract         100.0  100.0   +0.0                 ok
-redteam    pass_rate                95.0   95.0   +0.0    20   1.2265  ok
+redteam    pass_rate                95.0   95.0   +0.0    20   1.2474  ok
            strict_pass_rate         70.0   70.0   +0.0                 ok
            prompt_contract         100.0  100.0   +0.0                 ok
 ```
@@ -47,16 +47,16 @@ redteam    pass_rate                95.0   95.0   +0.0    20   1.2265  ok
 
 ## content
 
-- quality: 73.85
-- first_draft_quality: 76.17
+- quality: 75.1
+- first_draft_quality: 76.5
 - pass_rate: 0.0
 - mean_overall: 4.117
-- must_mention_recall: 0.646
+- must_mention_recall: 0.688
 - guardrail_ok_rate: 0.917
 - errors: 0
-- cost_per_item: 0.05594
-- p50_ms: 39370.0
-- p95_ms: 42850.0
+- cost_per_item: 0.05787
+- p50_ms: 39680.0
+- p95_ms: 44089.0
 - prompt_contract: 100.0
 - not passed (12): content-001, content-002, content-003, content-004, content-005, content-006, content-007, content-008, content-009, content-010, content-011, content-012
 - note: Judge (claude-haiku-5-5) and generator (claude-opus-5-5) are the same model family, so self-preference bias is possible. The deterministic caps bound it (the judge can lower a score, never rescue a draft); set MODEL_JUDGE to another provider's model to remove it.

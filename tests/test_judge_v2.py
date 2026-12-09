@@ -266,3 +266,29 @@ def test_rejudge_and_calibrate_cli(tmp_path: Path) -> None:
     )  # fmt: skip
     assert r.exit_code == 0, r.output
     assert "claude-" in report.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("query", "rival", "own"),
+    [
+        ("linear vs jira pricing", "Jira", "linear pricing"),
+        ("is linear cheaper than jira", "Jira", "is linear cheaper"),
+        (
+            "is stridelab or hoka better for a wide toe box",
+            "Hoka",
+            "is stridelab better for a wide toe box",
+        ),
+        (
+            "can i import asana projects into taskflow",
+            "Asana",
+            "can i import projects into taskflow",
+        ),
+        ("asanas are yoga", "Asana", "asanas are yoga"),  # whole words only
+    ],
+)
+def test_comparison_briefs_also_search_the_brands_own_side(
+    query: str, rival: str, own: str
+) -> None:
+    from citewise.services.content.pipeline import without_rival
+
+    assert without_rival(query, rival) == own

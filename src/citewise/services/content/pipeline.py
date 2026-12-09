@@ -18,6 +18,7 @@ unsupported claim can never be approved by accident. A rejection starts a new ro
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -200,6 +201,13 @@ def run_item(
         return item
 
 
+def without_rival(query: str, rival: str) -> str:
+    """The query with the rival's name (and a comparison word before it) removed."""
+    words = r"vs\.?|versus|or|than|and|compared (?:with|to)"
+    pattern = rf"(?:\b(?:{words})\s+)?\b{re.escape(rival)}\b"
+    return " ".join(re.sub(pattern, " ", query, flags=re.IGNORECASE).split())
+
+
 def _record_error(session: Session, item_id: int, error: str) -> None:
     session.rollback()
     item = session.get(ContentItem, item_id)
@@ -331,6 +339,10 @@ def _brief(session: Session, item: ContentItem, deps: Deps) -> None:
     queries = [*targets, opp.title]
     if rival:
         queries.append(f"{brand.name} compared with {rival}")
+        # The brand's own side, searched on its own: once the KB held Jira's pricing,
+        # "linear vs jira pricing" returned only Jira chunks and the page had no Linear
+        # prices. "linear vs jira pricing" -> "linear pricing".
+        queries += [q for t in targets if (q := without_rival(t, rival)) not in queries]
     seen: dict[str, str] = {}
     for key in details.get("evidence_chunk_keys", []):  # the KB fact that refutes the claim
         if key in index.texts:
